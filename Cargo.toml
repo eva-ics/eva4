@@ -82,7 +82,7 @@ parking_lot = { package = "parking_lot_rt", version = "^0.12.1" }
 async-channel = "^1.7"
 async-recursion = "^1.0.5"
 serde-saphyr = { version = "2.1.1", default-features = false, features = ["serialize", "deserialize"] }
-eva-common = { version = "^0.4.10" }
+eva-common = { version = "^0.4.11" }
 cargo_metadata = "^0.18.1"
 itertools = "^0.12.1"
 hex = "^0.4.3"
@@ -112,9 +112,9 @@ sqlx = { version = "0.8", default-features = false, features = ["any", "json"] }
 submap = "0.3.6"
 syslog = "6.1.0"
 sysinfo = "0.37.2"
-mimalloc = "^0.1.46"
+mimalloc = "^0.1.52"
 triggered = "^0.1.2"
-eva-sdk = "^0.4.6"
+eva-sdk = { version = "^0.4.7", features = ["mimalloc"] }
 busrt = { version = "^0.5.8", features = ["rt"] }
 chrono = "^0.4.33"
 simple-pool = "^0.0.18"

@@ -1320,6 +1320,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "cty"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b365fabc795046672053e29c954733ec3b05e4be654ab130fe8f1f94d7051f35"
+
+[[package]]
 name = "darling"
 version = "0.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1866,9 +1872,9 @@ dependencies = [
 
 [[package]]
 name = "eva-common"
-version = "0.4.10"
+version = "0.4.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec8051f94fd4a06f77d9e24c02de5ce402e67cfc010fc5c195d115b5f7acdf9f"
+checksum = "0724e4cc0bf6e5c750ab3b9fc1360671709b54fbf757b8b08ea2a93007cbfae1"
 dependencies = [
  "async-channel 1.9.0",
  "async-recursion",
@@ -2562,9 +2568,9 @@ dependencies = [
 
 [[package]]
 name = "eva-sdk"
-version = "0.4.6"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac35f6f13b57bbbdc8b6b20f4968b9688d0cc717f09f348ac59371d9b7a41074"
+checksum = "af9310d14709edf5fdde49338318385bfaaa6d5fa0d0613e09d8c55d0edca89c"
 dependencies = [
  "async-channel 1.9.0",
  "async-recursion",
@@ -2580,6 +2586,7 @@ dependencies = [
  "hyper-tls 0.6.0",
  "hyper-util",
  "libc",
+ "libmimalloc-sys",
  "log",
  "logicline",
  "parking_lot_rt",
@@ -4248,6 +4255,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9"
 dependencies = [
  "cc",
+ "cty",
 ]
 
 [[package]]

@@ -43,7 +43,7 @@ syslog = { workspace = true }
 hex = { workspace = true }
 regex = { workspace = true }
 bytes = { workspace = true }
-mimalloc = { workspace = true }
+mimalloc = { workspace = true, features = ["extended"] }
 async-trait = { workspace = true }
 async-recursion = { workspace = true }
 async-channel = { workspace = true }

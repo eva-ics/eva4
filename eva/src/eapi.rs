@@ -1,3 +1,6 @@
+#[cfg(not(feature = "std-alloc"))]
+mod allocator;
+
 use crate::Error;
 use crate::actmgr;
 use crate::core::{ActionLaunchResult, Core, LvarOp};
@@ -485,6 +488,8 @@ impl RpcHandlers for BusApi {
         }
         trace!("rpc call from {}: {}", event.primary_sender(), method);
         match method {
+            #[cfg(not(feature = "std-alloc"))]
+            "allocator.stats" => allocator::stats(payload),
             "test" => {
                 if payload.is_empty() {
                     match CRASH_SIMULATED.load(atomic::Ordering::Relaxed) {
