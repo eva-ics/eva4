@@ -522,7 +522,7 @@ pub async fn deploy_undeploy(opts: Options, deploy: bool) -> EResult<()> {
                     let mut svcs_online: HashSet<&str> = HashSet::new();
                     for svc in &svcs_wait {
                         let st: SvcStatus = client
-                            .call(
+                            .rpc_call(
                                 &node.node,
                                 "eva.core",
                                 "svc.get",
