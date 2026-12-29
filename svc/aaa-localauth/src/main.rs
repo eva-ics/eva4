@@ -344,6 +344,8 @@ impl RpcHandlers for Handlers {
                     #[derive(Deserialize)]
                     #[serde(deny_unknown_fields)]
                     struct Keys {
+                        #[serde(default)]
+                        test: bool,
                         keys: Vec<Key>,
                     }
                     let new_keys: Keys = unpack(payload)?;
@@ -363,6 +365,9 @@ impl RpcHandlers for Handlers {
                                     .into());
                                 }
                             }
+                        }
+                        if new_keys.test {
+                            return Ok(None);
                         }
                         for key in new_keys.keys {
                             let key_id = key.id.clone();
@@ -615,6 +620,8 @@ impl RpcHandlers for Handlers {
                     #[derive(Deserialize)]
                     #[serde(deny_unknown_fields)]
                     struct Users {
+                        #[serde(default)]
+                        test: bool,
                         users: Vec<User>,
                     }
                     let new_users: Users = unpack(payload)?;
@@ -642,6 +649,9 @@ impl RpcHandlers for Handlers {
                                     .into());
                                 }
                             }
+                        }
+                        if new_users.test {
+                            return Ok(None);
                         }
                         for user in new_users.users {
                             let login = user.login.clone();
@@ -1062,7 +1072,11 @@ async fn main(mut initial: Initial) -> EResult<()> {
     let (tx, rx) = async_channel::bounded(1024);
     let mut info = ServiceInfo::new(AUTHOR, VERSION, DESCRIPTION);
     info.add_method(ServiceMethod::new("key.list"));
-    info.add_method(ServiceMethod::new("key.deploy").required("keys"));
+    info.add_method(
+        ServiceMethod::new("key.deploy")
+            .required("keys")
+            .optional("test"),
+    );
     info.add_method(ServiceMethod::new("key.undeploy").required("keys"));
     info.add_method(ServiceMethod::new("key.get_config").required("i"));
     info.add_method(ServiceMethod::new("key.export").required("i"));
@@ -1080,7 +1094,11 @@ async fn main(mut initial: Initial) -> EResult<()> {
             .required("algo"),
     );
     info.add_method(ServiceMethod::new("user.list"));
-    info.add_method(ServiceMethod::new("user.deploy").required("users"));
+    info.add_method(
+        ServiceMethod::new("user.deploy")
+            .required("users")
+            .optional("test"),
+    );
     info.add_method(ServiceMethod::new("user.undeploy").required("users"));
     info.add_method(ServiceMethod::new("user.get_config").required("i"));
     info.add_method(ServiceMethod::new("user.export").required("i"));

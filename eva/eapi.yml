@@ -8,6 +8,7 @@ test:
         "boot_id": 2217,
         "build": 2022050503,
         "eapi_version": 1,
+        "deploy_test": true,
         "instant_save": true,
         "pid": 2305238,
         "product_code": "eva4node",
@@ -173,6 +174,10 @@ item.deploy:
       typ: Vec<struct>
       des: :doc:`item<items>` configuration
       req: true
+    - nam: test
+      typ: bool
+      des: Validate parameters without applying changes (default false)
+      req: false
   ret:
 item.undeploy:
   des: Undeploys local items
@@ -629,6 +634,10 @@ svc.deploy:
       typ: Vec<struct>
       des: Service parameters
       req: false
+    - nam: test
+      typ: bool
+      des: Validate parameters without applying changes (default false)
+      req: false
   ret:
 svc.undeploy:
   des: Undeploys local services
@@ -893,6 +902,10 @@ dobj.deploy:
     - nam: data_objects
       typ: Vec<struct>
       des: Data object parameters
+      req: false
+    - nam: test
+      typ: bool
+      des: Validate parameters without applying changes (default false)
       req: false
   ret:
 dobj.undeploy:

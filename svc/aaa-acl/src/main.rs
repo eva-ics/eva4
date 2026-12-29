@@ -277,6 +277,8 @@ impl RpcHandlers for Handlers {
                     #[derive(Deserialize)]
                     #[serde(deny_unknown_fields)]
                     struct Acls {
+                        #[serde(default)]
+                        test: bool,
                         acls: Vec<Acl>,
                     }
                     let new_acls: Acls = unpack(payload)?;
@@ -297,6 +299,9 @@ impl RpcHandlers for Handlers {
                                     .into());
                                 }
                             }
+                        }
+                        if new_acls.test {
+                            return Ok(None);
                         }
                         for acl in new_acls.acls {
                             let acl_id = acl.id.clone();
@@ -498,7 +503,8 @@ async fn main(mut initial: Initial) -> EResult<()> {
     info.add_method(
         ServiceMethod::new("acl.deploy")
             .description("deploy ACLs")
-            .required("acls"),
+            .required("acls")
+            .optional("test"),
     );
     info.add_method(
         ServiceMethod::new("acl.undeploy")

@@ -128,7 +128,10 @@ impl RpcHandlers for Handlers {
             }
             "node.deploy" => {
                 #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
                 struct ParamsNodes {
+                    #[serde(default)]
+                    test: bool,
                     #[serde(default)]
                     nodes: Vec<nodes::Node>,
                 }
@@ -136,6 +139,9 @@ impl RpcHandlers for Handlers {
                     Err(RpcError::params(None))
                 } else {
                     let p: ParamsNodes = unpack(payload)?;
+                    if p.test {
+                        return Ok(None);
+                    }
                     for mut node in p.nodes {
                         node.set_static();
                         let name = node.name().to_owned();

@@ -72,6 +72,8 @@ struct ServiceDeploy<'a> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ParamsSvcDeploy<'a> {
+    #[serde(default)]
+    test: bool,
     #[serde(borrow, default)]
     svcs: Vec<ServiceDeploy<'a>>,
 }
@@ -674,11 +676,17 @@ impl RpcHandlers for BusApi {
                     Err(RpcError::params(None))
                 } else {
                     #[derive(Deserialize)]
+                    #[serde(deny_unknown_fields)]
                     struct Payload {
+                        #[serde(default)]
+                        test: bool,
                         #[serde(default)]
                         data_objects: Vec<DataObject>,
                     }
                     let p: Payload = unpack(event.payload()).log_err()?;
+                    if p.test {
+                        return Ok(None);
+                    }
                     self.core.dobj_insert(p.data_objects).await?;
                     Ok(None)
                 }
@@ -810,10 +818,17 @@ impl RpcHandlers for BusApi {
                     #[serde(deny_unknown_fields)]
                     struct ParamsDeploy {
                         #[serde(default)]
+                        test: bool,
+                        #[serde(default)]
                         items: Vec<ItemConfigData>,
                     }
                     let params: ParamsDeploy = unpack(event.payload()).log_err()?;
-                    self.core.deploy_local_items(params.items, true).await?;
+                    for item in &params.items {
+                        item.validate()?;
+                    }
+                    if !params.test {
+                        self.core.deploy_local_items(params.items, true).await?;
+                    }
                     Ok(None)
                 }
             }
@@ -1239,6 +1254,9 @@ impl RpcHandlers for BusApi {
                     return Err(RpcError::params(None));
                 }
                 let p: ParamsSvcDeploy = unpack(payload).log_err()?;
+                if p.test {
+                    return Ok(None);
+                }
                 for svc in p.svcs {
                     self.core
                         .service_manager()

@@ -127,9 +127,14 @@ impl RpcHandlers for Handlers {
                     #[derive(Deserialize)]
                     #[serde(deny_unknown_fields)]
                     struct Sources {
+                        #[serde(default)]
+                        test: bool,
                         generator_sources: Vec<Source>,
                     }
                     let p: Sources = unpack(payload)?;
+                    if p.test {
+                        return Ok(None);
+                    }
                     let reg = reg!();
                     let mut sources = SOURCES.lock().await;
                     for mut source in p.generator_sources {
@@ -375,7 +380,11 @@ async fn main(mut initial: Initial) -> EResult<()> {
     VERBOSE.store(config.verbose, atomic::Ordering::Relaxed);
     let mut info = ServiceInfo::new(AUTHOR, VERSION, DESCRIPTION);
     info.add_method(ServiceMethod::new("source.list"));
-    info.add_method(ServiceMethod::new("source.deploy").required("sources"));
+    info.add_method(
+        ServiceMethod::new("source.deploy")
+            .required("sources")
+            .optional("test"),
+    );
     info.add_method(ServiceMethod::new("source.undeploy").required("sources"));
     info.add_method(ServiceMethod::new("source.get_config").required("i"));
     info.add_method(ServiceMethod::new("source.destroy").required("i"));

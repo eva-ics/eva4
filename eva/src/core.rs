@@ -339,6 +339,10 @@ impl InstantSave {
     }
 }
 
+fn deploy_test_supported() -> bool {
+    true
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Core {
@@ -348,6 +352,8 @@ pub struct Core {
     build: u64,
     #[serde(skip_deserializing, default = "crate::eapi::get_version")]
     eapi_version: u16,
+    #[serde(skip_deserializing, default = "deploy_test_supported")]
+    deploy_test: bool,
     #[serde(skip_deserializing)]
     boot_id: u64,
     #[serde(skip)]
@@ -560,6 +566,7 @@ impl Core {
             version: crate::VERSION.to_owned(),
             build: crate::BUILD,
             eapi_version: crate::eapi::EAPI_VERSION,
+            deploy_test: true,
             boot_id: 0,
             dir_eva: <_>::default(),
             system_arch: Some(crate::ARCH_SFX),

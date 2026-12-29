@@ -348,7 +348,11 @@ async fn main(mut initial: Initial) -> EResult<()> {
     let mut info = ServiceInfo::new(AUTHOR, VERSION, DESCRIPTION);
     info.add_method(ServiceMethod::new("node.list"));
     info.add_method(ServiceMethod::new("node.append").required("i"));
-    info.add_method(ServiceMethod::new("node.deploy").required("nodes"));
+    info.add_method(
+        ServiceMethod::new("node.deploy")
+            .required("nodes")
+            .optional("test"),
+    );
     info.add_method(ServiceMethod::new("node.undeploy").required("nodes"));
     info.add_method(ServiceMethod::new("node.export").required("i"));
     info.add_method(ServiceMethod::new("node.get_config").required("i"));

@@ -20,6 +20,20 @@ from .sharedobj import common, current_command
 from .iac_export import write_iac_export
 
 
+def _deploy(method, params, test, target='eva.core'):
+    if test:
+        # Legacy node.deploy and dobj.deploy silently ignore unknown fields.
+        if target == 'eva.core':
+            supported = call_rpc('test', target=target).get('deploy_test') is True
+        else:
+            methods = call_rpc('info', target=target).get('methods', {})
+            supported = 'test' in methods.get(method, {}).get('params', {})
+        if not supported:
+            raise RuntimeError(f'{target}: {method} does not advertise --test')
+        params['test'] = True
+    call_rpc(method, params, target=target)
+
+
 def _export_iac(result, output):
     payload = write_iac_export(result, output, current_command.json)
     if current_command.json:
@@ -377,11 +391,12 @@ class CLI:
                 print(f'{c} ACL(s) exported')
                 print()
 
-    def acl_deploy(self, acl_svc, file=None):
+    def acl_deploy(self, acl_svc, file=None, test=False):
         import yaml
         acls = yaml.safe_load(read_file(file).decode()).pop('acls')
-        call_rpc('acl.deploy', dict(acls=acls), target=acl_svc)
-        print(f'{len(acls)} ACL(s) deployed')
+        _deploy('acl.deploy', dict(acls=acls), test, target=acl_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(acls)} ACL(s) {result}')
         print()
 
     def acl_undeploy(self, acl_svc, file=None):
@@ -443,11 +458,12 @@ class CLI:
                 print(f'{c} API key(s) exported')
                 print()
 
-    def key_deploy(self, auth_svc, file=None):
+    def key_deploy(self, auth_svc, file=None, test=False):
         import yaml
         keys = yaml.safe_load(read_file(file).decode()).pop('keys')
-        call_rpc('key.deploy', dict(keys=keys), target=auth_svc)
-        print(f'{len(keys)} API key(s) deployed')
+        _deploy('key.deploy', dict(keys=keys), test, target=auth_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(keys)} API key(s) {result}')
         print()
 
     def key_undeploy(self, auth_svc, file=None):
@@ -526,11 +542,12 @@ class CLI:
                 print(f'{c} user(s) exported')
                 print()
 
-    def user_deploy(self, auth_svc, file=None):
+    def user_deploy(self, auth_svc, file=None, test=False):
         import yaml
         users = yaml.safe_load(read_file(file).decode()).pop('users')
-        call_rpc('user.deploy', dict(users=users), target=auth_svc)
-        print(f'{len(users)} user(s) deployed')
+        _deploy('user.deploy', dict(users=users), test, target=auth_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(users)} user(s) {result}')
         print()
 
     def user_undeploy(self, auth_svc, file=None):
@@ -634,12 +651,13 @@ class CLI:
                 print(f'{c} data object(s) exported')
                 print()
 
-    def dobj_deploy(self, file=None):
+    def dobj_deploy(self, file=None, test=False):
         import yaml
         data_objects = yaml.safe_load(
             read_file(file).decode()).pop('data_objects')
-        call_rpc('dobj.deploy', dict(data_objects=data_objects))
-        print(f'{len(data_objects)} data objects(s) deployed')
+        _deploy('dobj.deploy', dict(data_objects=data_objects), test)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(data_objects)} data objects(s) {result}')
         print()
 
     def dobj_undeploy(self, file=None):
@@ -687,11 +705,12 @@ class CLI:
                 print(f'{c} service(s) exported')
                 print()
 
-    def svc_deploy(self, file=None):
+    def svc_deploy(self, file=None, test=False):
         import yaml
         svcs = yaml.safe_load(read_file(file).decode()).pop('svcs')
-        call_rpc('svc.deploy', dict(svcs=svcs))
-        print(f'{len(svcs)} service(s) deployed')
+        _deploy('svc.deploy', dict(svcs=svcs), test)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(svcs)} service(s) {result}')
         print()
 
     def svc_undeploy(self, file=None):
@@ -1083,11 +1102,12 @@ class CLI:
         print('reload request accepted')
         print()
 
-    def node_deploy(self, repl_svc, file=None):
+    def node_deploy(self, repl_svc, file=None, test=False):
         import yaml
         nodes = yaml.safe_load(read_file(file).decode()).pop('nodes')
-        call_rpc('node.deploy', dict(nodes=nodes), target=repl_svc)
-        print(f'{len(nodes)} node(s) deployed')
+        _deploy('node.deploy', dict(nodes=nodes), test, target=repl_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(nodes)} node(s) {result}')
         print()
 
     def node_undeploy(self, repl_svc, file=None):
@@ -1187,11 +1207,12 @@ class CLI:
         except KeyError:
             err(f'{i} has no state')
 
-    def item_deploy(self, file=None):
+    def item_deploy(self, file=None, test=False):
         import yaml
         items = yaml.safe_load(read_file(file).decode()).pop('items')
-        call_rpc('item.deploy', dict(items=items))
-        print(f'{len(items)} item(s) deployed')
+        _deploy('item.deploy', dict(items=items), test)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(items)} item(s) {result}')
         print()
 
     def item_undeploy(self, file=None):
@@ -1728,11 +1749,12 @@ class CLI:
                 print(f'{c} kiosk configuration(s) exported')
                 print()
 
-    def kiosk_deploy(self, kiosk_svc, file=None):
+    def kiosk_deploy(self, kiosk_svc, file=None, test=False):
         import yaml
         kiosks = yaml.safe_load(read_file(file).decode()).pop('kiosks')
-        call_rpc('kiosk.deploy', dict(kiosks=kiosks), target=kiosk_svc)
-        print(f'{len(kiosks)} kiosk configuration(s) deployed')
+        _deploy('kiosk.deploy', dict(kiosks=kiosks), test, target=kiosk_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(kiosks)} kiosk configuration(s) {result}')
         print()
 
     def kiosk_undeploy(self, kiosk_svc, file=None):
@@ -1894,12 +1916,13 @@ class CLI:
                 print(f'{c} video recording configuration(s) exported')
                 print()
 
-    def video_rec_deploy(self, video_svc, file=None):
+    def video_rec_deploy(self, video_svc, file=None, test=False):
         import yaml
         sources = yaml.safe_load(
             read_file(file).decode()).pop('video_recordings')
-        call_rpc('rec.deploy', dict(video_recordings=sources), target=video_svc)
-        print(f'{len(sources)} video recording configuration(s) deployed')
+        _deploy('rec.deploy', dict(video_recordings=sources), test, target=video_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(sources)} video recording configuration(s) {result}')
         print()
 
     def video_rec_undeploy(self, video_svc, file=None):
@@ -1930,14 +1953,13 @@ class CLI:
                     f'generator.source|{i}|config',
                     deploy_fn=partial(deploy, i=i))
 
-    def generator_source_deploy(self, generator_svc, file=None):
+    def generator_source_deploy(self, generator_svc, file=None, test=False):
         import yaml
         sources = yaml.safe_load(
             read_file(file).decode()).pop('generator_sources')
-        call_rpc('source.deploy',
-                 dict(generator_sources=sources),
-                 target=generator_svc)
-        print(f'{len(sources)} generator source configuration(s) deployed')
+        _deploy('source.deploy', dict(generator_sources=sources), test, target=generator_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(sources)} generator source configuration(s) {result}')
         print()
 
     def generator_source_undeploy(self, generator_svc, file=None):
@@ -2104,11 +2126,12 @@ class CLI:
                  target=alarm_svc)
         ok()
 
-    def alarm_deploy(self, alarm_svc, file=None):
+    def alarm_deploy(self, alarm_svc, file=None, test=False):
         import yaml
         alarms = yaml.safe_load(read_file(file).decode()).pop('alarms')
-        call_rpc('alarm.deploy', dict(alarms=alarms), target=alarm_svc)
-        print(f'{len(alarms)} alarm(s) deployed')
+        _deploy('alarm.deploy', dict(alarms=alarms), test, target=alarm_svc)
+        result = 'validated' if test else 'deployed'
+        print(f'{len(alarms)} alarm(s) {result}')
         print()
 
     def alarm_undeploy(self, alarm_svc, file=None):

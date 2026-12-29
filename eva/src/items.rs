@@ -545,6 +545,9 @@ impl ItemConfigData {
             t: ev.t,
         }
     }
+    pub(crate) fn validate(&self) -> EResult<()> {
+        check_item_data(self.oid.kind(), self.action.as_ref(), self.logic.as_ref())
+    }
     pub fn split(self) -> (ItemData, StateData) {
         let item_data: ItemData = ItemData {
             oid: self.oid,
@@ -591,7 +594,11 @@ pub struct ItemData {
 }
 
 #[inline]
-fn check_item_data(data: &ItemData) -> EResult<()> {
+fn check_item_data(
+    kind: ItemKind,
+    action: Option<&ActionConfig>,
+    logic: Option<&Logic>,
+) -> EResult<()> {
     macro_rules! check_none {
         ($field: expr, $n: expr) => {
             if $field.is_some() {
@@ -599,13 +606,13 @@ fn check_item_data(data: &ItemData) -> EResult<()> {
             }
         };
     }
-    match data.oid.kind() {
+    match kind {
         ItemKind::Unit => {}
         ItemKind::Sensor | ItemKind::Lvar => {
-            check_none!(data.action, "action");
+            check_none!(action, "action");
         }
         ItemKind::Lmacro => {
-            check_none!(data.logic, "logic");
+            check_none!(logic, "logic");
         }
     }
     Ok(())
@@ -867,7 +874,7 @@ impl Inventory {
         if data.oid.as_ref() != oid {
             return Err(Error::invalid_data("oid does not match"));
         }
-        check_item_data(&data)?;
+        check_item_data(data.oid.kind(), data.action.as_ref(), data.logic.as_ref())?;
         let tp = data.oid.kind();
         if let Some(mut st) = state {
             if tp == ItemKind::Unit {
@@ -899,7 +906,7 @@ impl Inventory {
         boot_id: u64,
     ) -> EResult<Item> {
         let (mut data, sd) = config_data.split();
-        check_item_data(&data)?;
+        check_item_data(data.oid.kind(), data.action.as_ref(), data.logic.as_ref())?;
         let tp = data.oid.kind();
         if data.oid.kind() != ItemKind::Lmacro {
             let mut state = self.get_or_generate_state(&data.oid, boot_id);

@@ -387,6 +387,8 @@ def append_alarm_cli(root_sp):
 
     p = sp.add_parser('deploy',
                       help='deploy managed alarm(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
     p.add_argument('-a',
@@ -438,6 +440,8 @@ def append_dobj_cli(root_sp):
 
     p = sp.add_parser('deploy',
                       help='deploy data object(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
 
@@ -509,6 +513,8 @@ def append_svc_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy service(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
 
@@ -564,6 +570,8 @@ def append_acl_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy ACL(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-a',
                    '--acl-svc',
                    help=f'ACL service (default: {DEFAULT_ACL_SERVICE})',
@@ -634,6 +642,8 @@ def append_key_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy API key(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument(
         '-a',
         '--auth-svc',
@@ -716,6 +726,8 @@ def append_user_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy user(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument(
         '-a',
         '--auth-svc',
@@ -901,6 +913,8 @@ def append_item_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy item(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
 
@@ -1057,6 +1071,8 @@ def append_node_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy node(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
     p.add_argument(
@@ -1294,6 +1310,8 @@ def append_video_cli(root_sp):
 
     p = sp.add_parser('deploy',
                       help='deploy video recording(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument(
         '-a',
         '--video-svc',
@@ -1431,6 +1449,8 @@ def append_generator_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy source(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument(
         '-a',
         '--generator-svc',
@@ -1660,6 +1680,8 @@ def append_kiosk_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy kiosk(s) from a deployment file')
+    p.add_argument('--test', action='store_true',
+                   help='validate deployment parameters without applying changes')
     p.add_argument(
         '-a',
         '--kiosk-svc',
