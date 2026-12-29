@@ -73,6 +73,8 @@ struct ServiceDeploy<'a> {
 #[serde(deny_unknown_fields)]
 struct ParamsSvcDeploy<'a> {
     #[serde(default)]
+    wait: Option<f64>,
+    #[serde(default)]
     test: bool,
     #[serde(borrow, default)]
     svcs: Vec<ServiceDeploy<'a>>,
@@ -100,6 +102,56 @@ impl SvcOrId<'_> {
 struct ParamsSvcOrId<'a> {
     #[serde(borrow)]
     svcs: Vec<SvcOrId<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ParamsSvcRestart {
+    i: String,
+    #[serde(default)]
+    wait: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct ServiceOpResult {
+    completed: bool,
+}
+
+async fn run_service_op(
+    core: &Core,
+    wait: Option<f64>,
+    operation: impl std::future::Future<Output = EResult<Vec<String>>> + Send + 'static,
+) -> RpcResult {
+    let Some(seconds) = wait else {
+        operation.await?;
+        return Ok(None);
+    };
+    let duration =
+        Duration::try_from_secs_f64(seconds).map_err(|_| Error::invalid_params("invalid wait"))?;
+    let deadline = tokio::time::Instant::now()
+        .checked_add(duration)
+        .ok_or_else(|| Error::invalid_params("wait is too large"))?;
+    // Only the observer expires. Dropping the JoinHandle detaches the entire
+    // batch, including any services whose deployment has not started yet.
+    let task = tokio::spawn(async move { operation.await.log_err() });
+    let observe = async {
+        let ids = task.await.map_err(|e| Error::failed(e.to_string()))??;
+        for id in ids {
+            let manager = core.service_manager();
+            if manager.is_service_enabled(&id)? {
+                manager.wait_ready(&id, core.timeout()).await;
+            }
+        }
+        Ok::<(), Error>(())
+    };
+    let completed = match tokio::time::timeout_at(deadline, observe).await {
+        Ok(result) => {
+            result?;
+            true
+        }
+        Err(_) => false,
+    };
+    Ok(Some(pack(&ServiceOpResult { completed })?))
 }
 
 pub struct BusApi {
@@ -1255,20 +1307,30 @@ impl RpcHandlers for BusApi {
                 }
                 let p: ParamsSvcDeploy = unpack(payload).log_err()?;
                 if p.test {
+                    if p.wait.is_some() {
+                        return Err(
+                            Error::invalid_params("test and wait are mutually exclusive").into(),
+                        );
+                    }
                     return Ok(None);
                 }
-                for svc in p.svcs {
-                    self.core
-                        .service_manager()
-                        .deploy_service(
-                            svc.id,
-                            svc.params,
-                            self.core.system_name(),
-                            self.core.timeout(),
-                        )
-                        .await?;
-                }
-                Ok(None)
+                let core = self.core.clone();
+                let svcs: Vec<_> = p
+                    .svcs
+                    .into_iter()
+                    .map(|svc| (svc.id.to_owned(), svc.params))
+                    .collect();
+                run_service_op(&self.core, p.wait, async move {
+                    let mut ids = Vec::with_capacity(svcs.len());
+                    for (id, params) in svcs {
+                        core.service_manager()
+                            .deploy_service(&id, params, core.system_name(), core.timeout())
+                            .await?;
+                        ids.push(id);
+                    }
+                    Ok(ids)
+                })
+                .await
             }
             "svc.undeploy" => {
                 need_ready!();
@@ -1298,12 +1360,15 @@ impl RpcHandlers for BusApi {
                 if payload.is_empty() {
                     return Err(RpcError::params(None));
                 }
-                let p: ParamsId = unpack(payload).log_err()?;
-                self.core
-                    .service_manager()
-                    .restart_service(p.i, self.core.system_name(), self.core.timeout(), None)
-                    .await?;
-                Ok(None)
+                let p: ParamsSvcRestart = unpack(payload).log_err()?;
+                let core = self.core.clone();
+                run_service_op(&self.core, p.wait, async move {
+                    core.service_manager()
+                        .restart_service(&p.i, core.system_name(), core.timeout(), None)
+                        .await?;
+                    Ok(vec![p.i])
+                })
+                .await
             }
             "svc.flash" => {
                 #[derive(Deserialize)]

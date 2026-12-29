@@ -465,6 +465,8 @@ def append_svc_cli(root_sp):
     p.add_argument('-x', '--filter', type=str)
 
     p = sp.add_parser('restart', help='restart service')
+    p.add_argument('-w', '--wait', metavar='SEC', type=float,
+                   help='wait for RPC readiness without cancelling on timeout')
     p.add_argument('i', metavar='SVC').completer = ComplSvc()
 
     p = sp.add_parser('edit', help='edit service config')
@@ -513,8 +515,11 @@ def append_svc_cli(root_sp):
                    help='output file').completer = ComplDeployFile()
 
     p = sp.add_parser('deploy', help='deploy service(s) from a deployment file')
-    p.add_argument('--test', action='store_true',
-                   help='validate deployment parameters without applying changes')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--test', action='store_true',
+                      help='validate deployment parameters without applying changes')
+    mode.add_argument('-w', '--wait', metavar='SEC', type=float,
+                      help='wait for all enabled services with one deadline')
     p.add_argument('-f', '--file', metavar='FILE',
                    help='deployment file').completer = ComplDeployFile()
 

@@ -638,7 +638,11 @@ svc.deploy:
       typ: bool
       des: Validate parameters without applying changes (default false)
       req: false
-  ret:
+    - nam: wait
+      typ: f64
+      des: Maximum seconds to wait for RPC readiness. Expiration does not cancel the operation. One deadline for all enabled services. Cannot be combined with test.
+      req: false
+  ret: With wait, a struct with a boolean completed field (false if readiness was not confirmed before the deadline). Otherwise no result.
 svc.undeploy:
   des: Undeploys local services
   par:
@@ -678,7 +682,11 @@ svc.restart:
       typ: String
       des: Service ID
       req: true
-  ret:
+    - nam: wait
+      typ: f64
+      des: Maximum seconds to wait for RPC readiness. Expiration does not cancel the operation.
+      req: false
+  ret: With wait, a struct with a boolean completed field (false if readiness was not confirmed before the deadline). Otherwise no result.
 svc.flash:
   des: Flashes a local service with new binary
   par:

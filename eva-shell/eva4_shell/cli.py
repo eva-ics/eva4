@@ -34,6 +34,18 @@ def _deploy(method, params, test, target='eva.core'):
     call_rpc(method, params, target=target)
 
 
+def _wait_service(method, params, wait):
+    import math
+    if not math.isfinite(wait) or wait < 0:
+        raise ValueError('wait must be a non-negative number of seconds')
+    params['wait'] = wait
+    # Leave the usual transport budget on top of the server-side deadline.
+    result = call_rpc(method, params, timeout=current_command.timeout + wait)
+    if not result:
+        raise RuntimeError('No wait status returned; operation may still be running')
+    print_result(result, need_header=False, name_value=True)
+
+
 def _export_iac(result, output):
     payload = write_iac_export(result, output, current_command.json)
     if current_command.json:
@@ -705,9 +717,11 @@ class CLI:
                 print(f'{c} service(s) exported')
                 print()
 
-    def svc_deploy(self, file=None, test=False):
+    def svc_deploy(self, file=None, test=False, wait=None):
         import yaml
         svcs = yaml.safe_load(read_file(file).decode()).pop('svcs')
+        if wait is not None:
+            return _wait_service('svc.deploy', dict(svcs=svcs), wait)
         _deploy('svc.deploy', dict(svcs=svcs), test)
         result = 'validated' if test else 'deployed'
         print(f'{len(svcs)} service(s) {result}')
@@ -720,7 +734,9 @@ class CLI:
         print(f'{len(svcs)} service(s) undeployed')
         print()
 
-    def svc_restart(self, i):
+    def svc_restart(self, i, wait=None):
+        if wait is not None:
+            return _wait_service('svc.restart', dict(i=i), wait)
         call_rpc('svc.restart', dict(i=i))
         ok()
 

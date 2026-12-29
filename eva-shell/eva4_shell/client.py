@@ -55,7 +55,7 @@ def connect():
         common.rpc.on_frame = on_frame
 
 
-def call_rpc(method, params=None, target='eva.core', trace=False, unpack_result=True):
+def call_rpc(method, params=None, target='eva.core', trace=False, unpack_result=True, timeout=None):
     common.bus_conn_no += 1
     connect()
     if current_command.debug:
@@ -79,7 +79,8 @@ def call_rpc(method, params=None, target='eva.core', trace=False, unpack_result=
         result = common.rpc.call(
             target, busrt.rpc.Request(
                 method,
-                params=payload)).wait_completed(timeout=current_command.timeout)
+                params=payload)).wait_completed(
+                    timeout=current_command.timeout if timeout is None else timeout)
     finally:
         if trace_id:
             common.rpc.client.unsubscribe(f'LOG/TR/{trace_id}').wait_completed(

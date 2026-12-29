@@ -243,6 +243,27 @@ impl Manager {
             Ok(false)
         }
     }
+    /// Poll readiness only; the caller owns the deadline for the whole batch.
+    pub(crate) async fn wait_ready(&self, id: &str, timeout: Duration) {
+        let rpc = self.rpc.get().unwrap();
+        loop {
+            if let Ok(info) = self.get_service_info(id, timeout).await
+                && info.status == Status::Online
+                && info.pid.is_some()
+                && matches!(
+                    tokio::time::timeout(
+                        timeout,
+                        rpc.call(id, "test", busrt::empty_payload!(), QoS::Processed)
+                    )
+                    .await,
+                    Ok(Ok(_))
+                )
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
     /// # Panics
     ///
     /// Will panic if the mutex is poisoned or RPC is not set
