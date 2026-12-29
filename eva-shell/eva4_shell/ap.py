@@ -61,8 +61,8 @@ def dispatcher(_command,
             method += '_' + _subc.replace('.', '_')
         if _subc2 is not None:
             method += '_' + _subc2.replace('.', '_')
-        getattr(common.cli, method.replace('-', '_'))(**kwargs)
         current_command.exit_code = 0
+        getattr(common.cli, method.replace('-', '_'))(**kwargs)
     except RpcException as e:
         current_command.exit_code = 3
         code = e.rpc_error_code
@@ -1797,6 +1797,10 @@ def init_ap():
     append_user_cli(sp)
     if is_local_shell():
         append_venv_cli(sp)
+        p = sp.add_parser('doctor', help='diagnose the local node (read only)')
+        p.add_argument('--offline', action='store_true', help='skip BUS/RT and RPC')
+        p.add_argument('--cert', action='append', metavar='FILE',
+                       help='check certificate validity (PEM or DER, repeatable)')
 
     sp.add_parser('save', help='save scheduled states (if instant-save is off)')
     append_svc_cli(sp)

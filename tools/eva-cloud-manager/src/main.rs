@@ -8,6 +8,7 @@ use tokio::signal::unix::{SignalKind, signal};
 mod args;
 mod cloud_update;
 mod deploy;
+mod doctor;
 mod dump;
 mod manifest;
 mod mirror;
@@ -88,7 +89,10 @@ async fn main() {
             args::CloudCommand::Update(opts) => cloud_update::cloud_update(opts).await,
         },
         args::Command::Node(node_command) => {
-            ecm::tools::load_config().await.unwrap();
+            // Doctor must work even when the registry or cloud config is unavailable.
+            if !matches!(node_command, args::NodeCommand::Doctor(_)) {
+                ecm::tools::load_config().await.unwrap();
+            }
             match node_command {
                 args::NodeCommand::Update(opts) => update::update(opts).await,
                 args::NodeCommand::MirrorUpdate(opts) => mirror::update(opts).await,
@@ -102,6 +106,11 @@ async fn main() {
                     }
                     Err(e) => Err(e),
                 },
+                args::NodeCommand::Doctor(opts) => {
+                    let code = doctor::run(opts).await;
+                    FILE_CLEANER.clear();
+                    std::process::exit(code);
+                }
                 args::NodeCommand::Dump(opts) => dump::dump(opts).await,
             }
         }

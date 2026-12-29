@@ -118,6 +118,24 @@ class CLI:
                     break
         print_result(data, need_header=False, name_value=True)
 
+    def doctor(self, offline=False, cert=None):
+        import subprocess
+        import shutil
+        check_local_shell()
+        cmd = os.path.join(common.dir_eva, 'bin', 'eva-cloud-manager')
+        if not os.path.isfile(cmd):
+            cmd = shutil.which('eva-cloud-manager')
+        if not cmd:
+            raise RuntimeError('eva-cloud-manager not found')
+        args = [cmd, 'node', 'doctor', '--timeout', str(current_command.timeout)]
+        if current_command.json:
+            args.append('--json')
+        if offline:
+            args.append('--offline')
+        for path in cert or []:
+            args.extend(['--cert', path])
+        current_command.exit_code = subprocess.run(args, check=False).returncode
+
     def dump(self, s=False):
         args = ''
         args = ''

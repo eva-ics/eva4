@@ -14,9 +14,10 @@ name = "eva-cloud-manager"
 path = "src/main.rs"
 
 [dependencies]
+rustix = { version = "1", features = ["fs"] }
 serde = { features = ["derive", "rc"] , workspace = true }
 serde-saphyr = { workspace = true }
-eva-common = { features = ["common-payloads", "console-logger"] , workspace = true }
+eva-common = { features = ["common-payloads", "console-logger", "services"] , workspace = true }
 eva-client = "0.5.2"
 clap = { workspace = true, features = ["derive"] }
 tokio = { features = ["full"] , workspace = true }

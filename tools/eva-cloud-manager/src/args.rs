@@ -1,4 +1,4 @@
-use crate::{cloud_update, deploy, dump, mirror, update};
+use crate::{cloud_update, deploy, doctor, dump, mirror, update};
 use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
@@ -33,6 +33,8 @@ pub enum CloudCommand {
 
 #[derive(Subcommand, Clone, Debug)]
 pub enum NodeCommand {
+    /// Diagnose the local node without changing it
+    Doctor(doctor::Options),
     Dump(dump::Options),
     Update(update::Options),
     #[clap(name = "mirror-update")]
