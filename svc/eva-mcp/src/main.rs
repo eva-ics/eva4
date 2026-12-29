@@ -65,7 +65,7 @@ impl McpServer {
 impl McpServer {
     #[tool(
         name = "help",
-        description = "Returns instructions for EVA ICS: official docs (info.bma.ai) and how to use bus_call (check core_svcs.html and service EAPI methods first)."
+        description = "Returns instructions for EVA ICS: official docs (info.bohemia-automation.com) and how to use bus_call (check core_svcs.html and service EAPI methods first)."
     )]
     pub async fn help(&self) -> String {
         MCP_HELP_TEXT.to_string()
@@ -81,7 +81,7 @@ impl McpServer {
 
     #[tool(
         name = "bus_call",
-        description = "Call an EVA ICS bus service (RPC). Args: bus_target (e.g. eva.core), bus_method (e.g. test), optional bus_params (JSON string; omit or null for no params). Before calling: check https://info.bma.ai/en/actual/eva4/core_svcs.html if unsure about params; always check the target service/core EAPI methods (e.g. core.html#eapi-methods, svc pages). Official docs preferred; DeepWiki alttch/bma-info is an alternative."
+        description = "Call an EVA ICS bus service (RPC). Args: bus_target (e.g. eva.core), bus_method (e.g. test), optional bus_params (JSON string; omit or null for no params). Before calling: check https://info.bohemia-automation.com/en/actual/eva4/core_svcs.html if unsure about params; always check the target service/core EAPI methods (e.g. core.html#eapi-methods, svc pages). Official docs preferred; DeepWiki alttch/bma-info is an alternative."
     )]
     pub async fn bus_call(&self, Parameters(req): Parameters<BusCallRequest>) -> String {
         if !ALLOW

@@ -73,13 +73,12 @@ pub async fn state_history_filled(
     to_timestamp(t/1000000000),
     start=>to_timestamp({}),
     finish=>to_timestamp({})) AS period, {} FROM state_history
-    WHERE oid='{}' AND t>={} and t<={} GROUP BY period",
+    WHERE oid=$1 AND t>={} and t<={} GROUP BY period",
         cols,
         fill.as_secs(),
         t_start,
         te,
         pq,
-        oid,
         ts_to_ns(t_start),
         ts_to_ns(te)
     );
@@ -88,7 +87,9 @@ pub async fn state_history_filled(
     }
     query += ") AS q1";
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid.as_str())
+        .fetch(pool);
     let mut data = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let t: f64 = row.try_get("t")?;

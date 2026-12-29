@@ -5,7 +5,7 @@ automation platform.
 
 Allows to run and test EVA ICS services locally.
 
-More info about EVA ICS Rust SDK: <https://info.bma.ai/en/actual/eva4/sdk/rust/index.html>
+More info about EVA ICS Rust SDK: <https://info.bohemia-automation.com/en/actual/eva4/sdk/rust/index.html>
 
 ## Installation
 
@@ -21,7 +21,7 @@ cargo install eva-lsl
 eva-lsl new myservice
 ```
 
-See also: <https://info.bma.ai/en/actual/eva4/sdk/rust/service_example.html>
+See also: <https://info.bohemia-automation.com/en/actual/eva4/sdk/rust/service_example.html>
 
 ### Testing a service
 

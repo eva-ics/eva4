@@ -1,10 +1,9 @@
-use chrono::DateTime;
-use chrono::naive::NaiveDateTime;
 use eva_common::acl::OIDMask;
 use eva_common::prelude::*;
 use eva_sdk::prelude::err_logger;
 use eva_sdk::types::{HistoricalState, ItemState, StateHistoryData, StateProp};
 use futures::TryStreamExt;
+use jiff_sqlx::{DateTime, ToSqlx};
 use log::{info, warn};
 use sqlx::{
     ConnectOptions, PgPool, Row,
@@ -51,7 +50,7 @@ pub enum CleanupOutcome {
     DeletedRows(u64),
 }
 
-pub fn cleanup_cutoff(now: f64, keep: f64) -> EResult<NaiveDateTime> {
+pub fn cleanup_cutoff(now: f64, keep: f64) -> EResult<DateTime> {
     ts_to_naive(now - keep)
 }
 
@@ -65,16 +64,21 @@ fn slow_statement_log(threshold: Option<Duration>) -> (log::LevelFilter, Duratio
 
 #[allow(clippy::cast_sign_loss)]
 #[allow(clippy::cast_possible_truncation)]
-pub fn ts_to_naive(ts: f64) -> EResult<NaiveDateTime> {
-    let d = DateTime::from_timestamp(ts.trunc() as i64, (ts.fract() * 1_000_000_000_f64) as u32)
-        .ok_or_else(|| Error::invalid_data("unable to convert timestamp"))?;
-    Ok(d.naive_utc())
+pub fn ts_to_naive(ts: f64) -> EResult<DateTime> {
+    if !ts.is_finite() {
+        return Err(Error::invalid_data("invalid timestamp"));
+    }
+    let t = jiff::Timestamp::new(ts.trunc() as i64, (ts.fract() * 1_000_000_000.0) as i32)
+        .map_err(Error::invalid_data)?;
+    Ok(jiff::tz::TimeZone::UTC.to_datetime(t).to_sqlx())
 }
 
 #[allow(clippy::cast_precision_loss)]
-pub fn naive_to_ts(t: NaiveDateTime) -> f64 {
-    let u = t.and_utc();
-    u.timestamp() as f64 + f64::from(u.timestamp_subsec_nanos()) / 1_000_000_000.0
+pub fn naive_to_ts(t: DateTime) -> f64 {
+    let d = t
+        .to_jiff()
+        .duration_since(jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0));
+    d.as_secs_f64()
 }
 
 #[allow(clippy::too_many_lines)]
@@ -109,7 +113,7 @@ pub async fn init(
             }
             Err(e) => {
                 warn!("Can not initialize events hypertable: {}", e);
-                warn!("Read more at: https://info.bma.ai/en/actual/eva4/svc/eva-db-timescale.html");
+                warn!("Read more at: https://info.bohemia-automation.com/en/actual/eva4/svc/eva-db-timescale.html");
                 StorageMode::Plain
             }
         }
@@ -224,7 +228,9 @@ async fn create_schema(pool: &PgPool) -> EResult<()> {
         "insert_state_history_events",
         "try_insert_state_history_events",
     ] {
-        sqlx::query(&insert_fn_sql(name)).execute(pool).await?;
+        sqlx::query(sqlx::AssertSqlSafe(insert_fn_sql(name)))
+            .execute(pool)
+            .await?;
     }
     Ok(())
 }
@@ -239,13 +245,13 @@ async fn init_hypertable(pool: &PgPool, schema: &str) -> EResult<()> {
         .execute(pool)
         .await?;
     let qualified = qualified_events_name(schema);
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         r"ALTER TABLE {qualified}
                 SET (
                     timescaledb.compress,
                     timescaledb.compress_orderby = 't DESC',
                     timescaledb.compress_segmentby = 'oid_id')"
-    ))
+    )))
     .execute(pool)
     .await?;
     sqlx::query(
@@ -322,16 +328,19 @@ pub async fn state_history(
     let pool = POOL.get().unwrap();
     let table_name = history_table_name(&xopts)?;
     let mut q = String::new();
+    let oid_param;
     // try to parse OID
     if let Ok(oid) = oid_str.parse::<OID>() {
-        write!(q, "WHERE oid='{}'", oid)?;
+        q.push_str("WHERE oid=$1");
+        oid_param = oid.to_string();
     } else if !crate::eva_pg_enabled() {
         return Err(Error::unsupported(
             "OID masks are not supported without eva_pg extension",
         ));
     } else if let Ok(oid_mask) = oid_str.parse::<OIDMask>() {
         // try to use OID mask
-        write!(q, "WHERE oid_match(oid, '{}')", oid_mask)?;
+        q.push_str("WHERE oid_match(oid, $1)");
+        oid_param = oid_mask.to_string();
     } else {
         return Err(Error::invalid_data("invalid OID/mask"));
     }
@@ -360,10 +369,12 @@ pub async fn state_history(
             ON she.oid_id=state_history_oids.id {q}"
     );
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
-        let t: NaiveDateTime = row.try_get("t")?;
+        let t: DateTime = row.try_get("t")?;
         let status: Option<Value> = if need_status {
             let s: i16 = row.try_get("status")?;
             Some(Value::I16(s))
@@ -410,11 +421,13 @@ pub async fn state_log(
     let pool = POOL.get().unwrap();
     let table_name = history_table_name(&xopts)?;
     let mut q = "WHERE oid".to_owned();
-    if oid.is_wildcard() {
-        write!(q, " like '{}'", oid.to_wildcard_str("%")).map_err(Error::failed)?;
+    let oid_param = if oid.is_wildcard() {
+        q.push_str(" like $1");
+        oid.to_wildcard_str("%").to_string()
     } else {
-        write!(q, "='{}'", oid).map_err(Error::failed)?;
-    }
+        q.push_str("=$1");
+        oid.to_string()
+    };
     write!(q, " and t>=to_timestamp({})", t_start).map_err(Error::failed)?;
     if let Some(te) = t_end {
         write!(q, " and t<=to_timestamp({})", te).map_err(Error::failed)?;
@@ -435,12 +448,14 @@ pub async fn state_log(
         ON she.oid_id=state_history_oids.id {q}"
     );
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let oid_str: String = row.try_get("oid")?;
         let oid: OID = oid_str.parse()?;
-        let t: NaiveDateTime = row.try_get("t")?;
+        let t: DateTime = row.try_get("t")?;
         let status: i16 = row.try_get("status")?;
         let val: Option<f64> = row.try_get("value")?;
         let value = Some(if let Some(v) = val {
@@ -473,10 +488,18 @@ async fn cleanup_events_now(keep: f64) -> EResult<()> {
     match cleanup_event_records(POOL.get().unwrap(), storage, cutoff).await? {
         CleanupOutcome::Nothing => {}
         CleanupOutcome::DroppedChunks(n) => {
-            info!("dropped {} events chunk(s) older than {}", n, cutoff);
+            info!(
+                "dropped {} events chunk(s) older than {}",
+                n,
+                cutoff.to_jiff()
+            );
         }
         CleanupOutcome::DeletedRows(n) => {
-            log::debug!("deleted {} event records older than {}", n, cutoff);
+            log::debug!(
+                "deleted {} event records older than {}",
+                n,
+                cutoff.to_jiff()
+            );
         }
     }
     Ok(())
@@ -485,7 +508,7 @@ async fn cleanup_events_now(keep: f64) -> EResult<()> {
 async fn cleanup_event_records(
     pool: &PgPool,
     storage: &EventStorage,
-    cutoff: NaiveDateTime,
+    cutoff: DateTime,
 ) -> EResult<CleanupOutcome> {
     match storage.mode {
         StorageMode::Hypertable => {
@@ -508,19 +531,21 @@ async fn cleanup_event_records(
         StorageMode::Plain => {
             // FROM/DELETE need a SQL identifier; quote_ident is safe here (not inside a literal).
             let qualified = qualified_events_name(&storage.schema);
-            let has_old: bool = sqlx::query_scalar(&format!(
+            let has_old: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
                 "SELECT EXISTS (SELECT 1 FROM {qualified} WHERE t < $1)"
-            ))
+            )))
             .bind(cutoff)
             .fetch_one(pool)
             .await?;
             if !has_old {
                 return Ok(CleanupOutcome::Nothing);
             }
-            let res = sqlx::query(&format!("DELETE FROM {qualified} WHERE t < $1"))
-                .bind(cutoff)
-                .execute(pool)
-                .await?;
+            let res = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM {qualified} WHERE t < $1"
+            )))
+            .bind(cutoff)
+            .execute(pool)
+            .await?;
             Ok(CleanupOutcome::DeletedRows(res.rows_affected()))
         }
     }
@@ -551,7 +576,7 @@ async fn cleanup_event_oids(pool: &PgPool) -> EResult<()> {
 mod test {
     use std::time::Duration;
 
-    use chrono::{NaiveDate, NaiveDateTime};
+    use jiff_sqlx::{DateTime, ToSqlx};
     use sqlx::PgPool;
     use tokio::time;
 
@@ -568,11 +593,10 @@ mod test {
         "try_insert_state_history_events",
     ];
 
-    fn ts(month: u32, day: u32, hour: u32, min: u32) -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2024, month, day)
-            .unwrap()
-            .and_hms_opt(hour, min, 0)
-            .unwrap()
+    fn ts(month: i8, day: i8, hour: i8, min: i8) -> DateTime {
+        jiff::civil::date(2024, month, day)
+            .at(hour, min, 0, 0)
+            .to_sqlx()
     }
 
     fn storage(mode: StorageMode, schema: &str) -> EventStorage {
@@ -600,23 +624,25 @@ mod test {
     async fn call_insert(
         pool: &PgPool,
         func: &str,
-        rows: &[(NaiveDateTime, &str, i16, f64)],
+        rows: &[(DateTime, &str, i16, f64)],
     ) -> Result<(), sqlx::Error> {
-        let t: Vec<NaiveDateTime> = rows.iter().map(|r| r.0).collect();
+        let t: Vec<DateTime> = rows.iter().map(|r| r.0).collect();
         let oids: Vec<&str> = rows.iter().map(|r| r.1).collect();
         let statuses: Vec<i16> = rows.iter().map(|r| r.2).collect();
         let vals: Vec<f64> = rows.iter().map(|r| r.3).collect();
-        sqlx::query(&format!("SELECT {func}($1, $2, $3, $4)"))
-            .bind(t)
-            .bind(oids)
-            .bind(statuses)
-            .bind(vals)
-            .execute(pool)
-            .await
-            .map(|_| ())
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {func}($1, $2, $3, $4)"
+        )))
+        .bind(t)
+        .bind(oids)
+        .bind(statuses)
+        .bind(vals)
+        .execute(pool)
+        .await
+        .map(|_| ())
     }
 
-    async fn count(pool: &PgPool, sql: &str) -> i64 {
+    async fn count(pool: &PgPool, sql: &'static str) -> i64 {
         sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
     }
 
@@ -763,7 +789,7 @@ mod test {
         let db = TestDb::new().await;
         setup(&db.pool, true).await;
         let oids: Vec<String> = (0..100).map(|i| format!("sensor:t/c{i}")).collect();
-        let batch = |t: NaiveDateTime| -> Vec<(NaiveDateTime, &str, i16, f64)> {
+        let batch = |t: DateTime| -> Vec<(DateTime, &str, i16, f64)> {
             oids.iter().map(|o| (t, o.as_str(), 1, 1.0)).collect()
         };
         let (b1, b2) = (batch(ts(2, 1, 0, 0)), batch(ts(2, 1, 0, 5)));

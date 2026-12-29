@@ -1,3 +1,3 @@
 __version__ = '0.2.49'
 
-DEFAULT_REPOSITORY_URL = 'https://pub.bma.ai/eva4'
+DEFAULT_REPOSITORY_URL = 'https://pub.velor.is/eva4'

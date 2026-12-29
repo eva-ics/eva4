@@ -3,10 +3,13 @@ use eva_common::prelude::*;
 use eva_common::time::{ts_from_ns, ts_to_ns};
 use eva_sdk::types::{Fill, HistoricalState, ItemState, StateHistoryData, StateProp};
 use futures::stream::{StreamExt, TryStreamExt};
-use hyper::{
-    Body, Client, Method, Request, StatusCode, client::connect::HttpConnector, header::HeaderMap,
-};
+use http_body_util::{BodyExt, Full};
+use hyper::{Method, Request, StatusCode, body::Bytes, header::HeaderMap};
 use hyper_tls::HttpsConnector;
+use hyper_util::{
+    client::legacy::{Client as HyperClient, connect::HttpConnector},
+    rt::TokioExecutor,
+};
 use log::{error, trace, warn};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -18,7 +21,7 @@ macro_rules! influx_err {
     ($kind: expr, $res: expr, $q: expr) => {{
         warn!("{} query failed {}", $kind, $q);
         let status = $res.status();
-        if let Ok(body) = &hyper::body::to_bytes($res.into_body()).await {
+        if let Ok(body) = &$res.into_body().collect().await.map(|b| b.to_bytes()) {
             if let Ok(s) = std::str::from_utf8(body) {
                 error!("server response {}: {}", status, s);
             }
@@ -71,7 +74,7 @@ impl InfluxFillX for Fill {
 #[allow(clippy::module_name_repetitions)]
 #[derive(Debug, Clone)]
 pub struct InfluxClient {
-    client: Client<HttpsConnector<HttpConnector>>,
+    client: HyperClient<HttpsConnector<HttpConnector>, Full<Bytes>>,
     submit_headers: HeaderMap,
     query_headers: HeaderMap,
     submit_uri: String,
@@ -94,7 +97,9 @@ impl InfluxClient {
         let mut http = HttpConnector::new();
         http.enforce_http(false);
         let https = HttpsConnector::from((http, tls.into()));
-        let client: Client<_> = Client::builder().pool_idle_timeout(timeout).build(https);
+        let client = HyperClient::builder(TokioExecutor::new())
+            .pool_idle_timeout(timeout)
+            .build(https);
         let (submit_uri, mut query_headers, query_uri, v2_from_bucket_range) =
             match influx_api_version {
                 ApiVersion::V1 | ApiVersion::V3 => {
@@ -212,7 +217,7 @@ impl InfluxClient {
         let mut req = Request::builder()
             .method(Method::POST)
             .uri(&self.submit_uri)
-            .body(Body::from(q))
+            .body(Full::<Bytes>::from(q))
             .map_err(Error::failed)?;
         req.headers_mut().extend(self.submit_headers.clone());
         let res = self.client.request(req).await.map_err(Error::failed)?;
@@ -250,7 +255,7 @@ impl InfluxClient {
                 let mut req = Request::builder()
                     .method(Method::POST)
                     .uri(&self.query_uri)
-                    .body(Body::from(format!(
+                    .body(Full::<Bytes>::from(format!(
                         "q={}&epoch=ns",
                         urlencoding::encode(&q)
                     )))
@@ -261,7 +266,11 @@ impl InfluxClient {
                     return influx_err!("query", res, q);
                 }
                 let mut result: V1Res = serde_json::from_slice(
-                    &hyper::body::to_bytes(res).await.map_err(Error::failed)?,
+                    &res.into_body()
+                        .collect()
+                        .await
+                        .map_err(Error::failed)?
+                        .to_bytes(),
                 )?;
                 if result.results.is_empty() {
                     return Err(Error::failed("influx server empty result"));
@@ -323,7 +332,7 @@ impl InfluxClient {
                 let mut req = Request::builder()
                     .method(Method::POST)
                     .uri(&self.query_uri)
-                    .body(Body::from(q.clone()))
+                    .body(Full::<Bytes>::from(q.clone()))
                     .map_err(Error::failed)?;
                 req.headers_mut().extend(self.query_headers.clone());
                 let res = self.client.request(req).await.map_err(Error::failed)?;
@@ -332,6 +341,7 @@ impl InfluxClient {
                 }
                 let stream = res
                     .into_body()
+                    .into_data_stream()
                     .map(|result| result.map_err(|_| std::io::Error::other("body read error")))
                     .into_async_read();
                 let rdr = csv_async::AsyncDeserializer::from_reader(stream);

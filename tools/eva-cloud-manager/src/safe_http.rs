@@ -1,8 +1,16 @@
 use crate::manifest::Manifest;
 use eva_common::op::Op;
 use eva_common::{EResult, Error};
-use hyper::{Body, Response, StatusCode, Uri, body::HttpBody, client::HttpConnector};
+use http_body_util::{BodyExt, Empty};
+use hyper::{
+    Response, StatusCode, Uri,
+    body::{Bytes, Incoming},
+};
 use hyper_tls::HttpsConnector;
+use hyper_util::{
+    client::legacy::{Client as HyperClient, connect::HttpConnector},
+    rt::TokioExecutor,
+};
 use log::info;
 use openssl::sha::Sha256;
 use std::path::Path;
@@ -30,7 +38,7 @@ impl IsUrl for std::path::Path {
 
 pub struct Client {
     timeout: Duration,
-    inner: hyper::Client<HttpsConnector<HttpConnector>>,
+    inner: HyperClient<HttpsConnector<HttpConnector>, Empty<Bytes>>,
     manifest: Option<Manifest>,
     max_redirects: usize,
 }
@@ -38,7 +46,7 @@ pub struct Client {
 impl Client {
     pub fn new(timeout: Duration) -> Self {
         let https = HttpsConnector::new();
-        let client: hyper::Client<_> = hyper::Client::builder()
+        let client = HyperClient::builder(TokioExecutor::new())
             .pool_idle_timeout(timeout)
             .build(https);
         Self {
@@ -54,7 +62,7 @@ impl Client {
     pub fn allow_redirects(&mut self) {
         self.max_redirects = 10;
     }
-    async fn get_url(&self, url: &str, timeout: Duration) -> EResult<Response<Body>> {
+    async fn get_url(&self, url: &str, timeout: Duration) -> EResult<Response<Incoming>> {
         let op = Op::new(timeout);
         let mut target_uri: Uri = {
             if url.starts_with("http://") || url.starts_with("https://") {
@@ -115,12 +123,11 @@ impl Client {
         match self.get_url(url, op.timeout()?).await {
             Ok(v) => {
                 if v.status() == StatusCode::OK {
-                    Ok(
-                        tokio::time::timeout(op.timeout()?, hyper::body::to_bytes(v))
-                            .await?
-                            .map_err(Error::io)?
-                            .to_vec(),
-                    )
+                    Ok(tokio::time::timeout(op.timeout()?, v.into_body().collect())
+                        .await?
+                        .map_err(Error::io)?
+                        .to_bytes()
+                        .to_vec())
                 } else {
                     Err(Error::io(format!("Server response: {}", v.status())))
                 }
@@ -163,9 +170,11 @@ impl Client {
                     let mut size = 0;
                     let mut hasher = Sha256::new();
                     while let Some(chunk) =
-                        tokio::time::timeout(op.timeout()?, res.body_mut().data()).await?
+                        tokio::time::timeout(op.timeout()?, res.body_mut().frame()).await?
                     {
-                        let chunk = chunk.map_err(Error::io)?;
+                        let Ok(chunk) = chunk.map_err(Error::io)?.into_data() else {
+                            continue;
+                        };
                         size += chunk.len() as u64;
                         hasher.update(&chunk);
                         file.write_all(&chunk).await?;

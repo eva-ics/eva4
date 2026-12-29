@@ -72,8 +72,9 @@ fn parse_timestamp(s: &str) -> f64 {
     if let Ok(t) = s.parse::<f64>() {
         return t;
     }
-    let d = dateparser::parse(s).expect("Failed to parse date/time");
-    d.timestamp() as f64 + f64::from(d.timestamp_subsec_nanos()) / 1_000_000_000.0
+    eva_common::value::Value::String(s.to_owned())
+        .as_timestamp()
+        .expect("Failed to parse date/time")
 }
 
 impl Session {

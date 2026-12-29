@@ -14,8 +14,10 @@ eva-common = { features = ["events", "time", "common-payloads"] , workspace = tr
 log = { workspace = true }
 async-channel = { workspace = true }
 eva-sdk = { workspace = true }
-hyper = { version = "0.14.18", features = ["client", "http1", "tcp", "stream"] }
-hyper-tls = "0.5"
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
+http-body-util = { workspace = true }
+hyper-tls = { workspace = true }
 base64 = "0.13"
 simple-pool = { workspace = true }
 serde_json = { workspace = true }

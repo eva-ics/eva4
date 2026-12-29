@@ -1,8 +1,8 @@
 use super::GeneratorSource;
 use crate::target::{Target, notify};
-use chrono::{Datelike, Local, Timelike, Utc};
 use eva_common::prelude::*;
 use eva_sdk::prelude::*;
+use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
@@ -45,21 +45,21 @@ struct Params {
 pub struct GenSource {}
 
 macro_rules! time_val {
-    ($format: expr, $clock: ty) => {
+    ($format: expr, $clock: expr) => {
         match $format {
             Format::Timestamp => Value::U64(eva_common::time::now()),
             Format::TimestampFloat => Value::F64(eva_common::time::now_ns_float()),
             Format::TimestampNanos => Value::U64(eva_common::time::now_ns()),
             _ => {
-                let now = <$clock>::now();
+                let now = $clock;
                 match $format {
-                    Format::Rfc3339 => Value::String(now.to_rfc3339()),
-                    Format::Year => Value::I32(now.year()),
-                    Format::Month => Value::U32(now.month()),
-                    Format::Day => Value::U32(now.day()),
-                    Format::Hour => Value::U32(now.hour()),
-                    Format::Minute => Value::U32(now.minute()),
-                    Format::Second => Value::U32(now.second()),
+                    Format::Rfc3339 => Value::String(now.strftime("%FT%T%.f%:z").to_string()),
+                    Format::Year => Value::I32(i32::from(now.year())),
+                    Format::Month => Value::U32(now.month().unsigned_abs().into()),
+                    Format::Day => Value::U32(now.day().unsigned_abs().into()),
+                    Format::Hour => Value::U32(now.hour().unsigned_abs().into()),
+                    Format::Minute => Value::U32(now.minute().unsigned_abs().into()),
+                    Format::Second => Value::U32(now.second().unsigned_abs().into()),
                     // never reaches
                     Format::Timestamp | Format::TimestampFloat | Format::TimestampNanos => {
                         Value::Unit
@@ -98,8 +98,11 @@ impl GeneratorSource for GenSource {
                         // or monotonic int for all others
                         _ => Value::U64(eva_common::time::monotonic()),
                     },
-                    Clock::Local => time_val!(params.format, Local),
-                    Clock::Utc => time_val!(params.format, Utc),
+                    Clock::Local => time_val!(params.format, ZonedDateTime::now()),
+                    Clock::Utc => time_val!(
+                        params.format,
+                        Timestamp::now().to_zoned_datetime(TimeZone::UTC)
+                    ),
                 };
                 notify(&name, &targets, value).await;
             }

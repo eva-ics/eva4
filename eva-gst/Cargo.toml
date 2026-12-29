@@ -15,8 +15,7 @@ path = "src/lib.rs"
 atomic-timer = "0.3"
 binrw = "0.15.0"
 busrt = { workspace = true, features = ["ipc-sync", "rpc-sync", "cursors"] }
-dateparser = "0.2.1"
-eva-common = { workspace = true, features = ["payload", "events", "multimedia"] }
+eva-common = { workspace = true, features = ["payload", "events", "multimedia", "time"] }
 gst = { version = "0.24", package = "gstreamer" }
 gst-base = { version = "0.24", package = "gstreamer-base" }
 gst-video = { version = "0.24", package = "gstreamer-video" }

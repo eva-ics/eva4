@@ -2,4 +2,4 @@
 
 The official JS SDK for [EVA ICS](https://www.eva-ics.com/)
 
-Technical documentation: <https://info.bma.ai/en/actual/eva4/sdk/js/>
+Technical documentation: <https://info.bohemia-automation.com/en/actual/eva4/sdk/js/>

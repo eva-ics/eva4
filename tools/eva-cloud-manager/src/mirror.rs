@@ -170,7 +170,7 @@ pub async fn update(opts: Options) -> EResult<()> {
 pub async fn set(opts: SetOptions) -> EResult<()> {
     let mut url: &str = &opts.url;
     let eva_url = if url == "default" {
-        url = "https://pub.bma.ai (default)";
+        url = "https://pub.velor.is (default)";
         crate::DEFAULT_REPOSITORY_URL.to_owned()
     } else {
         while url.ends_with('/') {

@@ -150,7 +150,9 @@ async fn read_file<'a>(
         )
         .await
         {
-            Ok(v) => Ok(HContent::HyperResult(v)),
+            Ok(v) => Ok(HContent::HyperResult(
+                v.map(eva_common::hyper_tools::streamed_response),
+            )),
             Err(e) => Err(e.into()),
         };
     } else {
@@ -288,13 +290,15 @@ pub async fn remote_pvt<'a>(
     }
     fn into_hyper_response(
         response: eva_sdk::http::Response,
-    ) -> EResult<hyper::Response<hyper::Body>> {
+    ) -> EResult<hyper::Response<eva_common::hyper_tools::Body>> {
         let mut builder = hyper::Response::builder().status(response.status());
         for (header, value) in response.headers() {
             builder = builder.header(header, value);
         }
         builder
-            .body(hyper::Body::from(response.body().to_vec()))
+            .body(eva_common::hyper_tools::Body::from(
+                response.body().to_vec(),
+            ))
             .map_err(Error::failed)
     }
     macro_rules! serve_local {

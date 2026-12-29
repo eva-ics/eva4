@@ -2,13 +2,11 @@ use eva_common::acl::{Acl, OIDMaskList};
 use eva_common::events::{AAA_ACL_TOPIC, AAA_KEY_TOPIC, AAA_USER_TOPIC, LOG_EVENT_TOPIC};
 use eva_common::prelude::*;
 use eva_sdk::prelude::*;
-use hyper::Server;
-use hyper::server::conn::AddrStream;
-use hyper::service::{make_service_fn, service_fn};
+use hyper::{server::conn::http1, service::service_fn};
+use hyper_util::rt::{TokioIo, TokioTimer};
 use oidc_verifier::Verifier as OidcVerifier;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::atomic;
 use std::sync::{Arc, OnceLock};
@@ -474,20 +472,32 @@ async fn main(mut initial: Initial) -> EResult<()> {
                 let real_ip_header = Arc::new(api.real_ip_header.clone());
                 debug!("http api {}", api.listen);
                 debug!("real ip header: {:?}", real_ip_header);
-                let make_svc = make_service_fn(move |conn: &AddrStream| {
-                    let client_addr = conn.remote_addr();
-                    let ip_header = real_ip_header.clone();
-                    let service = service_fn(move |req| {
-                        handler::web(req, client_addr.ip(), ip_header.clone())
-                    });
-                    async move { Ok::<_, Infallible>(service) }
-                });
+                let listener = tokio::net::TcpListener::bind(api.listen).await?;
+                info!("Starting HTTP server at: {}", api.listen);
                 tokio::spawn(async move {
-                    info!("Starting HTTP API at: {}", api.listen);
-                    let server = Server::bind(&api.listen).serve(make_svc);
-                    if let Err(e) = server.await {
-                        error!("API server exited with the error: {}", e);
-                        std::process::exit(1);
+                    loop {
+                        let (socket, client_addr) = match listener.accept().await {
+                            Ok(pair) => pair,
+                            Err(e) => {
+                                error!("HTTP accept error: {}", e);
+                                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                                continue;
+                            }
+                        };
+                        let ip_header = Arc::clone(&real_ip_header);
+                        tokio::spawn(async move {
+                            let service = service_fn(move |req| {
+                                handler::web(req, client_addr.ip(), Arc::clone(&ip_header))
+                            });
+                            if let Err(e) = http1::Builder::new()
+                                .timer(TokioTimer::new())
+                                .serve_connection(TokioIo::new(socket), service)
+                                .with_upgrades()
+                                .await
+                            {
+                                debug!("HTTP connection {}: {}", client_addr, e);
+                            }
+                        });
                     }
                 });
             }

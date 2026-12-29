@@ -26,7 +26,7 @@ const usage = () => {
   console.log("  -h, --help       Display this help");
   console.log("Commands:");
   console.log(
-    "  See https://info.bma.ai/en/actual/eva4/svc/eva-hmi.html#http-api"
+    "  See https://info.bohemia-automation.com/en/actual/eva4/svc/eva-hmi.html#http-api"
   );
   console.log("Getting argument value from a file:");
   console.log("  Specify argument as arg=@file");

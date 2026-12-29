@@ -1,11 +1,11 @@
-use chrono::{DateTime, Local, NaiveDateTime, SecondsFormat, Utc};
-use cron::Schedule;
+use croner::Cron as Schedule;
 use eva_common::acl::OIDMaskList;
 use eva_common::events::{LOCAL_STATE_TOPIC, REMOTE_ARCHIVE_STATE_TOPIC, REMOTE_STATE_TOPIC};
 use eva_common::prelude::*;
 use eva_internal::RtcSyncedInterval;
 use eva_sdk::prelude::*;
 use eva_sdk::types::{ItemState, ShortItemStateConnected, State};
+use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use openssl::sha::Sha256;
 use parking_lot::Mutex;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -273,7 +273,17 @@ where
 {
     let buf: Option<String> = Option::deserialize(deserializer)?;
     if let Some(b) = buf {
-        Ok(Some(b.parse().map_err(serde::de::Error::custom)?))
+        Ok(Some(
+            croner::parser::CronParser::builder()
+                .seconds(croner::parser::Seconds::Required)
+                .year(croner::parser::Year::Optional)
+                .alternative_weekdays(true)
+                .dom_and_dow(true)
+                .sloppy_ranges(true)
+                .build()
+                .parse(&b)
+                .map_err(serde::de::Error::custom)?,
+        ))
     } else {
         Ok(None)
     }
@@ -319,9 +329,9 @@ enum Event {
     Quit,
 }
 
-fn generate_file_path(base_file_path: &str, dt: DateTime<Local>) -> String {
+fn generate_file_path(base_file_path: &str, dt: &ZonedDateTime) -> String {
     if base_file_path.contains('%') {
-        dt.format(base_file_path).to_string()
+        dt.strftime(base_file_path).to_string()
     } else {
         base_file_path.to_owned()
     }
@@ -404,8 +414,8 @@ async fn file_handler(
             Error::io(format!("{} {}", $msg, $err))
         };
     }
-    let mut dt = Local::now();
-    let mut file_path = generate_file_path(base_file_path, dt);
+    let mut dt = ZonedDateTime::now();
+    let mut file_path = generate_file_path(base_file_path, &dt);
     let mut fx: Option<tokio::fs::File> = None;
     while let Ok(event) = rx.recv().await {
         let mut fd_opt = None;
@@ -440,7 +450,7 @@ async fn file_handler(
                 .await
                 .map_err(|e| explain_io!("unable to truncate last line", e))?;
             fx.replace(f);
-            dt = Local::now();
+            dt = ZonedDateTime::now();
             fx.as_mut().unwrap()
         };
         let pos = fd
@@ -495,7 +505,7 @@ async fn file_handler(
                     .map_err(|e| explain_io!("unable to flush", e))?;
                 fx.take();
                 if let Some(path) = base_rotated_path {
-                    let rotated_path = generate_file_path(path, dt);
+                    let rotated_path = generate_file_path(path, &dt);
                     tokio::fs::rename(&file_path, &rotated_path)
                         .await
                         .map_err(|e| {
@@ -505,15 +515,12 @@ async fn file_handler(
                             )
                         })?;
                     sync_dirs(&[&file_path, &rotated_path]).await?;
-                    file_path = generate_file_path(base_file_path, dt);
+                    file_path = generate_file_path(base_file_path, &dt);
                 } else if base_file_path.contains('%') {
-                    file_path = generate_file_path(base_file_path, dt);
+                    file_path = generate_file_path(base_file_path, &dt);
                 } else {
-                    let rotated_path = format!(
-                        "{}.{}",
-                        &file_path,
-                        dt.to_rfc3339_opts(SecondsFormat::Secs, false)
-                    );
+                    let rotated_path =
+                        format!("{}.{}", &file_path, dt.strftime("%FT%T%:z").to_string());
                     tokio::fs::rename(&file_path, &rotated_path)
                         .await
                         .map_err(|e| {
@@ -657,17 +664,18 @@ async fn collect_periodic(
 #[inline]
 fn date_str(t: f64) -> String {
     #[allow(deprecated)]
-    let dt_utc = DateTime::<Utc>::from_utc(NaiveDateTime::from_timestamp(t.round() as i64, 0), Utc);
-    let dt: DateTime<Local> = DateTime::from(dt_utc);
-    dt.to_rfc3339_opts(SecondsFormat::Secs, false)
+    let dt = Timestamp::from_second(t.round() as i64)
+        .expect("invalid timestamp")
+        .to_zoned_datetime(TimeZone::system());
+    dt.strftime("%FT%T%:z").to_string()
 }
 
 async fn auto_rotate(schedule: Schedule, tx: async_channel::Sender<Event>) -> EResult<()> {
-    for next_launch in schedule.upcoming(Local) {
-        let now: DateTime<Local> = Local::now();
+    for next_launch in schedule.iter_after(ZonedDateTime::now()) {
+        let now: ZonedDateTime = ZonedDateTime::now();
         if next_launch > now {
-            let run_in = next_launch - now;
-            tokio::time::sleep(run_in.to_std().map_err(Error::core)?).await;
+            let run_in = next_launch.timestamp() - now.timestamp();
+            tokio::time::sleep(std::time::Duration::try_from(run_in).map_err(Error::core)?).await;
             if svc_is_terminating() {
                 return Ok(());
             }

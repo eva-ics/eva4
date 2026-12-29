@@ -1,10 +1,10 @@
 use bzip2::read::BzEncoder;
-use chrono::Local;
 use clap::Parser;
 use ecm::EVA_DIR;
 use eva_client::EvaClient;
 use eva_common::common_payloads::ParamsId;
 use eva_common::prelude::*;
+use jiff::ZonedDateTime;
 use log::{info, warn};
 use openssl::rsa::{Padding, Rsa};
 use serde::Serialize;
@@ -98,8 +98,8 @@ pub async fn dump(opts: Options) -> EResult<()> {
     } else {
         None
     };
-    let now = Local::now();
-    let dump_name = now.format("%Y%m%d%H%M%S%3f");
+    let now = ZonedDateTime::now();
+    let dump_name = now.strftime("%Y%m%d%H%M%S%3f");
     let sfx = if opts.service_request {
         ".sr"
     } else {

@@ -1,10 +1,10 @@
 use crate::aaa::{Auth, Token};
 use crate::{USER_DIRS, db};
-use chrono::{DateTime, Local, NaiveDateTime, SecondsFormat, Utc};
 use eva_common::acl::Acl;
 use eva_common::err_logger;
 use eva_common::prelude::*;
 use futures::TryStreamExt;
+use jiff::{Timestamp, tz::TimeZone};
 use log::{error, trace};
 use serde::Deserialize;
 use serde::{Serialize, Serializer, ser::SerializeMap};
@@ -48,18 +48,18 @@ pub async fn log_get(filter: &db::ApiLogFilter) -> EResult<Vec<ApiCallInfo>> {
     if api_log_enabled() {
         let mut result = Vec::new();
         let q = db::api_log_query(filter)?;
-        let mut rows = sqlx::query(&q).fetch(db::DB_POOL.get().unwrap());
+        let mut rows = sqlx::query(sqlx::AssertSqlSafe(q)).fetch(db::DB_POOL.get().unwrap());
         while let Some(row) = rows.try_next().await? {
             let t: i64 = row.try_get("t")?;
             let code: i64 = row.try_get("code")?;
-            #[allow(deprecated)]
-            let dt_utc = DateTime::<Utc>::from_utc(NaiveDateTime::from_timestamp(t, 0), Utc);
-            let dt: DateTime<Local> = DateTime::from(dt_utc);
+            let dt = Timestamp::from_second(t)
+                .map_err(Error::invalid_data)?
+                .to_zoned_datetime(TimeZone::system());
             let params: Option<String> = row.try_get("params")?;
             let oid_str: Option<String> = row.try_get("oid")?;
             let call_info = ApiCallInfo {
                 id: row.try_get("id")?,
-                dt: dt.to_rfc3339_opts(SecondsFormat::Secs, false),
+                dt: dt.strftime("%FT%T%:z").to_string(),
                 auth: row.try_get("auth")?,
                 user: row.try_get("login")?,
                 acl: row.try_get("acl")?,

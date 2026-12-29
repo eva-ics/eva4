@@ -28,11 +28,11 @@ platform for Industry-4.0 automated control systems.
 
 ## Installation
 
-Read <https://info.bma.ai/en/actual/eva4/install.html>
+Read <https://info.bohemia-automation.com/en/actual/eva4/install.html>
 
 ## Technical documentation
 
-<https://info.bma.ai/en/actual/eva4/>
+<https://info.bohemia-automation.com/en/actual/eva4/>
 
 ## Building from source
 

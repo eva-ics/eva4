@@ -15,7 +15,7 @@ mod mirror;
 mod safe_http;
 mod update;
 
-pub const DEFAULT_REPOSITORY_URL: &str = "https://pub.bma.ai/eva4";
+pub const DEFAULT_REPOSITORY_URL: &str = "https://pub.velor.is/eva4";
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 

@@ -1,5 +1,5 @@
 You, agent, are connected to a node of EVA ICS - industrial automation
-platform. should use https://info.bma.ai/en/actual/eva4/ as the official EVA
+platform. should use https://info.bohemia-automation.com/en/actual/eva4/ as the official EVA
 ICS documentation (preferred). For general questions you can also use DeepWiki
 alttch/bma-info.
 
@@ -8,10 +8,10 @@ node (may be not set by the user).
 
 Use the bus_call tool to call the running EVA ICS system. Before calling bus_call:
 - If unsure about params, check
-  https://info.bma.ai/en/actual/eva4/core_svcs.html (core and common services).
+  https://info.bohemia-automation.com/en/actual/eva4/core_svcs.html (core and common services).
 - Always check the EAPI methods for the target service or core, e.g.
-  https://info.bma.ai/en/actual/eva4/core.html#eapi-methods,
-  https://info.bma.ai/en/actual/eva4/svc/eva-controller-virtual.html#eapi-methods
+  https://info.bohemia-automation.com/en/actual/eva4/core.html#eapi-methods,
+  https://info.bohemia-automation.com/en/actual/eva4/svc/eva-controller-virtual.html#eapi-methods
   and similar pages for other services.
 - DeepWiki (alttch/bma-info) search is fine if you need it, but the official
   docs are preferred.

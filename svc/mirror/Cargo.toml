@@ -14,9 +14,10 @@ serde = { features = ["derive", "rc"] , workspace = true }
 log = { workspace = true }
 async-channel = { workspace = true }
 mimalloc = { workspace = true }
-hyper = { features = ["server", "tcp", "http1"] , workspace = true }
+hyper = { workspace = true, features = ["server", "http1"] }
+hyper-util = { workspace = true }
 serde-saphyr = { workspace = true }
-hyper-static = "0.1"
+hyper-static = { workspace = true }
 
 [features]
 std-alloc = []

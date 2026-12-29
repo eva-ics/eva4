@@ -8,7 +8,7 @@ What is new
 * EAPI over websockets
 * Lots of small bug fixes and performance improvements
 
-See more: https://info.bma.ai/en/actual/eva4/update/4.2.0.html
+See more: https://info.bohemia-automation.com/en/actual/eva4/update/4.2.0.html
 
 Update instructions
 ===================

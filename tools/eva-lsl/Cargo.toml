@@ -1,6 +1,6 @@
 [package]
 name = "eva-lsl"
-version = "0.3.2"
+version = "4.3.0"
 edition = "2024"
 authors = ["Serhij S. <div@altertech.com>"]
 license = "Apache-2.0"
@@ -13,8 +13,8 @@ keywords = ["eva-ics", "iot", "industrial", "scada", "cloud"]
 async-channel = "2.3.1"
 clap = { version = "4.5.20", features = ["derive"] }
 colored = "2.1.0"
-eva-client = "^0.5.2"
-eva-common = { version = "0.4.2", features = ["common-payloads", "payload", "services", "openssl-vendored"] }
+eva-client = "^0.6.1"
+eva-common = { version = "^0.5.1", features = ["common-payloads", "payload", "services", "openssl-vendored"] }
 openssl = "^0.10.80"
 hostname = "0.4.0"
 notify = "7.0.0"

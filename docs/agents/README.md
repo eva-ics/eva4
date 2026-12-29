@@ -28,9 +28,9 @@ architecture.
 
 ## Primary references
 
-- Platform docs: <https://info.bma.ai/en/actual/eva4/index.html>
-- Rust SDK docs: <https://info.bma.ai/en/actual/eva4/sdk/rust/index.html>
-- Python SDK docs: <https://info.bma.ai/en/actual/eva4/sdk/python/index.html>
+- Platform docs: <https://info.bohemia-automation.com/en/actual/eva4/index.html>
+- Rust SDK docs: <https://info.bohemia-automation.com/en/actual/eva4/sdk/rust/index.html>
+- Python SDK docs: <https://info.bohemia-automation.com/en/actual/eva4/sdk/python/index.html>
 - AI policy: `AICODE.md`
 - Coding rules: Tabularium `/kb/coding-rules`
 

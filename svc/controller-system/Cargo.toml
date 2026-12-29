@@ -38,7 +38,7 @@ hex = { workspace = true, optional = true }
 
 # linux-only dependencies
 [target.'cfg(target_os = "linux")'.dependencies]
-procfs = { version = "0.16.0" }
+procfs = { version = "0.16.0", default-features = false }
 
 [lib]
 name = "eva_system_common"

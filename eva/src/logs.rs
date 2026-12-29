@@ -2,12 +2,12 @@ use crate::{EResult, Error};
 use busrt::QoS;
 use busrt::rpc::{Rpc, RpcClient};
 use bytes::{BufMut, BytesMut};
-use chrono::prelude::*;
 use colored::Colorize;
 use eva_common::events::LOG_EVENT_TOPIC;
 use eva_common::payload::pack;
 use eva_common::prelude::*;
 use eva_common::tools::{SocketPath, format_path};
+use jiff::{SignedDuration, Timestamp, ZonedDateTime, tz::TimeZone};
 use log::trace;
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use serde::{Serialize, Serializer, ser::SerializeMap};
@@ -34,7 +34,7 @@ pub fn disable_console_log() {
 
 type BusReceiver = async_channel::Receiver<(&'static String, Vec<u8>)>;
 
-static KEEP_MEM: OnceLock<chrono::Duration> = OnceLock::new();
+static KEEP_MEM: OnceLock<SignedDuration> = OnceLock::new();
 static KEEP_MEM_MAX_RECORDS: OnceLock<usize> = OnceLock::new();
 static MEMORY_LOG: Mutex<Vec<Arc<LogRecord>>> = Mutex::new(Vec::new());
 static CONSOLE_LOCK: Mutex<()> = Mutex::new(());
@@ -63,7 +63,7 @@ pub struct RecordFilter<'a> {
     module: Option<&'a str>,
     msg: Option<String>,
     regex_filter: Option<&'a regex::Regex>,
-    not_before: Option<chrono::DateTime<chrono::Local>>,
+    not_before: Option<Timestamp>,
     limit: u32,
 }
 
@@ -81,7 +81,7 @@ impl<'a> RecordFilter<'a> {
             module,
             msg: msg.map(str::to_lowercase),
             regex_filter,
-            not_before: t.map(|v| Local::now() - chrono::Duration::seconds(i64::from(v))),
+            not_before: t.map(|v| Timestamp::now() - SignedDuration::from_secs(i64::from(v))),
             limit: limit.unwrap_or(DEFAULT_GET_RECORD_LIMIT),
         }
     }
@@ -247,11 +247,11 @@ impl Log for MemoryLogger {
 }
 
 #[allow(clippy::unused_async)]
-async fn cleanup_memory_log(keep: Option<chrono::Duration>, max: Option<usize>) {
+async fn cleanup_memory_log(keep: Option<SignedDuration>, max: Option<usize>) {
     trace!("cleaning up memory log records");
     let mut mem_log = MEMORY_LOG.lock().unwrap();
     if let Some(k) = keep {
-        let t = Local::now();
+        let t = Timestamp::now();
         let not_before = t - k;
         mem_log.retain(|r| r.time > not_before);
     }
@@ -288,7 +288,7 @@ macro_rules! format_console_log_string {
                     let _ = write!(
                         log_string,
                         "{} ",
-                        Local::now().to_rfc3339_opts(SecondsFormat::Secs, false)
+                        ZonedDateTime::now().strftime("%FT%T%:z").to_string()
                     );
                 }
                 let _ = write!(
@@ -311,7 +311,7 @@ macro_rules! format_log_string {
         match $format {
             LogFormat::Regular => format!(
                 "{} {}  {} {} {}",
-                Local::now().to_rfc3339_opts(SecondsFormat::Secs, false),
+                ZonedDateTime::now().strftime("%FT%T%:z").to_string(),
                 $system_name,
                 $record.level(),
                 $record.target(),
@@ -510,7 +510,7 @@ impl Log for SysLogger {
 
 #[derive(Debug, Clone)]
 pub struct LogRecord {
-    pub time: chrono::DateTime<chrono::Local>,
+    pub time: Timestamp,
     pub h: String,
     pub l: LogLevel,
     pub module: String,
@@ -534,7 +534,7 @@ impl Serialize for LogRecord {
 }
 
 struct LogRecordS<'a> {
-    time: chrono::DateTime<chrono::Local>,
+    time: Timestamp,
     h: &'a str,
     l: LogLevel,
     module: &'a str,
@@ -551,7 +551,11 @@ impl Serialize for LogRecordS<'_> {
         let mut map = serializer.serialize_map(Some(8))?;
         map.serialize_entry(
             "dt",
-            &self.time.to_rfc3339_opts(SecondsFormat::Millis, false),
+            &self
+                .time
+                .to_zoned_datetime(TimeZone::system())
+                .strftime("%FT%T%.3f%:z")
+                .to_string(),
         )?;
         map.serialize_entry("h", self.h)?;
         map.serialize_entry("l", &self.l.0)?;
@@ -560,8 +564,8 @@ impl Serialize for LogRecordS<'_> {
         map.serialize_entry("msg", self.msg)?;
         map.serialize_entry(
             "t",
-            &(f64::from(self.time.timestamp() as u32)
-                + f64::from(self.time.timestamp_subsec_micros()) / 1_000_000.0),
+            &(f64::from(self.time.as_second() as u32)
+                + f64::from(self.time.subsec_nanosecond() / 1000) / 1_000_000.0),
         )?;
         map.serialize_entry("th", &None::<&str>)?;
         map.end()
@@ -578,7 +582,7 @@ impl RecordX for Record<'_> {
     #[inline]
     fn as_json(&self, system_name: &str) -> String {
         let record = LogRecordS {
-            time: Local::now(),
+            time: Timestamp::now(),
             h: system_name,
             l: self.level().into(),
             module: self.target(),
@@ -589,7 +593,7 @@ impl RecordX for Record<'_> {
     #[inline]
     fn as_msgpack(&self, system_name: &str) -> Vec<u8> {
         let record = LogRecordS {
-            time: Local::now(),
+            time: Timestamp::now(),
             h: system_name,
             l: self.level().into(),
             module: self.target(),
@@ -600,7 +604,7 @@ impl RecordX for Record<'_> {
     #[inline]
     fn to_log_record(&self, system_name: &str) -> LogRecord {
         LogRecord {
-            time: Local::now(),
+            time: Timestamp::now(),
             h: system_name.to_owned(),
             l: self.level().into(),
             module: self.target().to_owned(),
@@ -653,7 +657,7 @@ pub fn init(
     );
     let mut loggers: Vec<Box<dyn Log + 'static>> = Vec::new();
     let mut max_filter = LevelFilter::Error;
-    let mut keep_mem: Option<chrono::Duration> = None;
+    let mut keep_mem: Option<SignedDuration> = None;
     let mut keep_mem_max_records: Option<usize> = None;
     let verbose_mode = std::env::var("VERBOSE").unwrap_or_default() == "1";
     let mut console_ready = false;
@@ -705,7 +709,7 @@ pub fn init(
                     .map(|v| v.deserialize_into().expect("max records is not an integer"));
                 if keep > 0 {
                     loggers.push(Box::new(MemoryLogger::new(system_name, parse_level!())));
-                    keep_mem = Some(chrono::Duration::seconds(keep));
+                    keep_mem = Some(SignedDuration::from_secs(keep));
                 }
             }
             "bus" => {

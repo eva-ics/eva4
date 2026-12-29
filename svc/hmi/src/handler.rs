@@ -3,6 +3,7 @@ use crate::{serve, upload};
 use eva_common::acl::{OIDMask, OIDMaskList};
 use eva_common::events::{LOCAL_STATE_TOPIC, REMOTE_STATE_TOPIC};
 use eva_common::hyper_response;
+use eva_common::hyper_tools::Body;
 use eva_common::hyper_tools::HResultX;
 use eva_common::prelude::*;
 use eva_common::{OID_MASK_PREFIX_FORMULA, OID_MASK_PREFIX_REGEX};
@@ -12,7 +13,7 @@ use futures::{
     sink::SinkExt,
     stream::{SplitSink, StreamExt},
 };
-use hyper::{Body, Method, Request, Response, StatusCode, http};
+use hyper::{Method, Request, Response, StatusCode, body::Incoming, http};
 use hyper_tungstenite::{HyperWebsocket, WebSocketStream, tungstenite};
 use log::error;
 use parking_lot::Mutex;
@@ -409,7 +410,8 @@ trait FrameX {
     async fn send_data<D: Serialize + Sync>(&mut self, data: &D) -> EResult<()>;
 }
 
-type WsSenderStream = SplitSink<WebSocketStream<hyper::upgrade::Upgraded>, Message>;
+type WsSenderStream =
+    SplitSink<WebSocketStream<hyper_util::rt::TokioIo<hyper::upgrade::Upgraded>>, Message>;
 
 #[async_trait::async_trait]
 impl FrameX for WsSenderStream {
@@ -435,7 +437,7 @@ async fn serve_websocket_sender(
     }
     macro_rules! send_binary {
         ($data: expr) => {
-            if sender.send(Message::Binary($data)).await.is_err() {
+            if sender.send(Message::Binary($data.into())).await.is_err() {
                 ws_tx.ask_terminate();
                 break;
             }
@@ -780,7 +782,7 @@ fn get_real_ip(
 }
 
 pub async fn web(
-    req: Request<Body>,
+    req: Request<Incoming>,
     ip: IpAddr,
     real_ip_header: Arc<Option<String>>,
 ) -> Result<Response<Body>, http::Error> {
@@ -832,7 +834,10 @@ pub async fn web(
 }
 
 #[allow(clippy::too_many_lines)]
-async fn handle_web_request(req: Request<Body>, ip: IpAddr) -> Result<Response<Body>, http::Error> {
+async fn handle_web_request(
+    req: Request<Incoming>,
+    ip: IpAddr,
+) -> Result<Response<Body>, http::Error> {
     if !svc_is_active() {
         return hyper_response!(StatusCode::SERVICE_UNAVAILABLE);
     }
@@ -939,7 +944,7 @@ async fn handle_web_request(req: Request<Body>, ip: IpAddr) -> Result<Response<B
                             ws_tx.send_initial(oids_c).await.log_ef();
                         });
                     }
-                    return Ok(response);
+                    return Ok(response.map(Body::new));
                 }
                 Err(e) => {
                     return hyper_response!(StatusCode::FORBIDDEN, e.to_string());

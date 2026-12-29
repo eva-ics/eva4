@@ -1,6 +1,7 @@
 use eva_common::hyper_tools::{HContent, HResult};
 use eva_common::prelude::*;
-use hyper::Body;
+use http_body_util::BodyExt;
+use hyper::body::Incoming;
 use multer::Multipart;
 use openssl::sha::Sha256;
 use serde::Serialize;
@@ -39,12 +40,12 @@ impl UploadFile {
 }
 
 pub async fn process(
-    body: Body,
+    body: Incoming,
     boundary: String,
     headers: &hyper::HeaderMap,
     ip: IpAddr,
 ) -> HResult {
-    let mut multipart = Multipart::new(body, boundary);
+    let mut multipart = Multipart::new(body.into_data_stream(), boundary);
     let mut process_macro_id: Option<OID> = None;
     let mut rdr: Option<String> = None;
     let mut form = BTreeMap::new();

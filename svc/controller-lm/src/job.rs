@@ -1,8 +1,8 @@
 use crate::common::{ParamsCow, ParamsRun, safe_run_macro};
-use chrono::{DateTime, Local};
-use cron::Schedule;
+use croner::Cron as Schedule;
 use eva_common::prelude::*;
 use eva_sdk::prelude::*;
+use jiff::ZonedDateTime;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -13,7 +13,15 @@ where
     D: Deserializer<'de>,
 {
     let buf = String::deserialize(deserializer)?;
-    buf.parse().map_err(serde::de::Error::custom)
+    croner::parser::CronParser::builder()
+        .seconds(croner::parser::Seconds::Required)
+        .year(croner::parser::Year::Optional)
+        .alternative_weekdays(true)
+        .dom_and_dow(true)
+        .sloppy_ranges(true)
+        .build()
+        .parse(&buf)
+        .map_err(serde::de::Error::custom)
 }
 
 #[derive(Deserialize)]
@@ -28,7 +36,7 @@ pub struct Job {
     #[serde(default)]
     kwargs: Option<HashMap<String, Value>>,
     #[serde(skip)]
-    next_launch: Mutex<Option<DateTime<Local>>>,
+    next_launch: Mutex<Option<ZonedDateTime>>,
 }
 
 impl Job {
@@ -39,7 +47,12 @@ impl Job {
         Info {
             id: &self.id,
             run: &self.run,
-            next_launch: self.next_launch.lock().unwrap().map(|v| v.to_string()),
+            next_launch: self
+                .next_launch
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|v| v.strftime("%F %T%.f %:z").to_string()),
         }
     }
     pub async fn scheduler(&self) -> EResult<()> {
@@ -51,12 +64,16 @@ impl Job {
             timeout,
         );
         let rpc = crate::RPC.get().unwrap();
-        for next_launch in self.schedule.upcoming(Local) {
-            let now: DateTime<Local> = Local::now();
+        for next_launch in self.schedule.iter_after(ZonedDateTime::now()) {
+            let now: ZonedDateTime = ZonedDateTime::now();
             if next_launch > now {
-                self.next_launch.lock().unwrap().replace(next_launch);
-                let run_in = next_launch - now;
-                tokio::time::sleep(run_in.to_std().map_err(Error::core)?).await;
+                self.next_launch
+                    .lock()
+                    .unwrap()
+                    .replace(next_launch.clone());
+                let run_in = next_launch.timestamp() - now.timestamp();
+                tokio::time::sleep(std::time::Duration::try_from(run_in).map_err(Error::core)?)
+                    .await;
                 if svc_is_terminating() {
                     return Ok(());
                 }

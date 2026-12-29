@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-[ -z "${EVA_REPOSITORY_URL}" ] && EVA_REPOSITORY_URL=https://pub.bma.ai
+[ -z "${EVA_REPOSITORY_URL}" ] && EVA_REPOSITORY_URL=https://pub.velor.is
 
 D=`realpath $0`
 cd `dirname ${D}`/..

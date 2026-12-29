@@ -18,7 +18,7 @@ rustix = { version = "1", features = ["fs"] }
 serde = { features = ["derive", "rc"] , workspace = true }
 serde-saphyr = { workspace = true }
 eva-common = { features = ["common-payloads", "console-logger", "services"] , workspace = true }
-eva-client = "0.5.2"
+eva-client = "^0.6.1"
 clap = { workspace = true, features = ["derive"] }
 tokio = { features = ["full"] , workspace = true }
 tera = "1.19.1"
@@ -26,15 +26,17 @@ log = { workspace = true }
 env_logger = "0.11.1"
 colored = "2.1.0"
 bmart = { workspace = true }
-hyper = { version = "0.14.18", features = ["client", "http1", "tcp"] }
-hyper-tls = "0.5"
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
+http-body-util = { workspace = true }
+hyper-tls = { workspace = true }
 serde_json = { workspace = true }
 ttycarousel = { version = "0.1.5", features = ["tokio1"] }
 hex = { workspace = true }
 base64 = "0.13"
 ring = "0.17.13"
 prettytable-rs = "0.10.0"
-chrono = "0.4.33"
+jiff = { workspace = true }
 bzip2 = "0.4.4"
 openssl = { workspace = true }
 expanduser = "1.2.2"

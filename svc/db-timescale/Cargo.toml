@@ -15,9 +15,10 @@ log = { workspace = true }
 async-channel = { workspace = true }
 eva-sdk = { workspace = true }
 bmart = { workspace = true }
-sqlx = { workspace = true, default-features = false, features = [ "runtime-tokio-native-tls", "postgres", "chrono" ] }
+sqlx = { workspace = true, default-features = false, features = [ "runtime-tokio", "tls-native-tls", "postgres" ] }
 futures = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
+jiff-sqlx = { version = "1.0", features = ["postgres"] }
 mimalloc = { workspace = true }
 
 eva-internal = { path = "../../eva-internal" }

@@ -1,14 +1,13 @@
 use eva_common::hyper_response;
+use eva_common::hyper_tools::{Body, streamed_response};
 use eva_common::prelude::*;
 use eva_sdk::prelude::*;
-use hyper::Server;
-use hyper::server::conn::AddrStream;
-use hyper::service::{make_service_fn, service_fn};
-use hyper::{Body, Method, Request, Response, StatusCode, http};
+use hyper::{Method, Request, Response, StatusCode, body::Incoming, http};
+use hyper::{server::conn::http1, service::service_fn};
 use hyper_static::serve::static_file;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::convert::Infallible;
 use std::net::IpAddr;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -64,7 +63,7 @@ struct Config {
 }
 
 async fn handler(
-    req: Request<Body>,
+    req: Request<Incoming>,
     ip: IpAddr,
     real_ip_header: Arc<Option<String>>,
 ) -> Result<Response<Body>, http::Error> {
@@ -119,17 +118,17 @@ async fn handler(
                     uri,
                     v.as_ref().map_or(0, |res| res.status().as_u16())
                 );
-                v
+                v.map(streamed_response)
             }
             Err(e) => {
-                let resp: Result<Response<Body>, http::Error> = e.into();
+                let resp: Result<hyper_static::Streamed, http::Error> = e.into();
                 warn!(
                     r#"{} "GET {}" {}"#,
                     ip_addr,
                     uri,
                     resp.as_ref().map_or(0, |res| res.status().as_u16())
                 );
-                resp
+                resp.map(streamed_response)
             }
         };
     }
@@ -206,18 +205,30 @@ async fn main(mut initial: Initial) -> EResult<()> {
     let real_ip_header = Arc::new(config.real_ip_header.clone());
     debug!("http api {}", config.listen);
     debug!("real ip header: {:?}", real_ip_header);
-    let make_svc = make_service_fn(move |conn: &AddrStream| {
-        let client_addr = conn.remote_addr();
-        let ip_header = real_ip_header.clone();
-        let service = service_fn(move |req| handler(req, client_addr.ip(), ip_header.clone()));
-        async move { Ok::<_, Infallible>(service) }
-    });
+    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+    info!("Starting HTTP server at: {}", config.listen);
     tokio::spawn(async move {
-        info!("Starting mirror server at: {}", config.listen);
-        let server = Server::bind(&config.listen).serve(make_svc);
-        if let Err(e) = server.await {
-            error!("API server exited with the error: {}", e);
-            std::process::exit(1);
+        loop {
+            let (socket, client_addr) = match listener.accept().await {
+                Ok(pair) => pair,
+                Err(e) => {
+                    error!("HTTP accept error: {}", e);
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    continue;
+                }
+            };
+            let ip_header = Arc::clone(&real_ip_header);
+            tokio::spawn(async move {
+                let service =
+                    service_fn(move |req| handler(req, client_addr.ip(), Arc::clone(&ip_header)));
+                if let Err(e) = http1::Builder::new()
+                    .timer(TokioTimer::new())
+                    .serve_connection(TokioIo::new(socket), service)
+                    .await
+                {
+                    debug!("HTTP connection {}: {}", client_addr, e);
+                }
+            });
         }
     });
     svc_start_signal_handlers();

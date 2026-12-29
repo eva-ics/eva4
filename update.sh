@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-VERSION=4.2.0
-BUILD=2026121502
+VERSION=4.3.0
+BUILD=2026122903
 
-[ -z "${EVA_REPOSITORY_URL}" ] && EVA_REPOSITORY_URL=https://pub.bma.ai/eva4
+[ -z "${EVA_REPOSITORY_URL}" ] && EVA_REPOSITORY_URL=https://pub.velor.is/eva4
 export EVA_REPOSITORY_URL
 
 if [ -z "$ARCH_SFX" ]; then

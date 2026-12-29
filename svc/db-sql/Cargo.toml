@@ -16,7 +16,7 @@ async-channel = { workspace = true }
 eva-sdk = { workspace = true }
 bmart = { workspace = true }
 sqlx = { workspace = true, default-features = false, features = [
-  "runtime-tokio-native-tls", "any", "sqlite", "postgres" ] }
+  "runtime-tokio", "tls-native-tls", "any", "sqlite", "postgres" ] }
 futures = "0.3.30"
 mimalloc = { workspace = true }
 

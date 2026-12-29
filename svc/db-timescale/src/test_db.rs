@@ -29,7 +29,7 @@ impl TestDb {
             process::id(),
             DB_SEQ.fetch_add(1, Ordering::Relaxed)
         );
-        sqlx::query(&format!("CREATE DATABASE {name}"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
@@ -63,7 +63,12 @@ impl TestDb {
             .max_connections(4)
             .after_connect(move |conn, _meta| {
                 let set_path = format!("SET search_path TO {search_path}");
-                Box::pin(async move { sqlx::query(&set_path).execute(conn).await.map(|_| ()) })
+                Box::pin(async move {
+                    sqlx::query(sqlx::AssertSqlSafe(set_path))
+                        .execute(conn)
+                        .await
+                        .map(|_| ())
+                })
             })
             .connect_with(opts)
             .await
@@ -72,9 +77,12 @@ impl TestDb {
 
     pub async fn drop_db(self) {
         self.pool.close().await;
-        sqlx::query(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
-            .execute(&self.admin)
-            .await
-            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DROP DATABASE {} WITH (FORCE)",
+            self.name
+        )))
+        .execute(&self.admin)
+        .await
+        .unwrap();
     }
 }

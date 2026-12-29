@@ -1,10 +1,9 @@
-use chrono::DateTime;
-use chrono::naive::NaiveDateTime;
 use eva_common::acl::OIDMask;
 use eva_common::prelude::*;
 use eva_sdk::prelude::err_logger;
 use eva_sdk::types::{HistoricalState, ItemState, StateHistoryData, StateProp};
 use futures::TryStreamExt;
+use jiff_sqlx::{DateTime, ToSqlx};
 use sqlx::{
     ConnectOptions, PgPool, Row,
     postgres::{PgConnectOptions, PgPoolOptions},
@@ -23,16 +22,21 @@ pub static POOL: OnceLock<PgPool> = OnceLock::new();
 
 #[allow(clippy::cast_sign_loss)]
 #[allow(clippy::cast_possible_truncation)]
-pub fn ts_to_naive(ts: f64) -> EResult<NaiveDateTime> {
-    let d = DateTime::from_timestamp(ts.trunc() as i64, (ts.fract() * 1_000_000_000_f64) as u32)
-        .ok_or_else(|| Error::invalid_data("unable to convert timestamp"))?;
-    Ok(d.naive_utc())
+pub fn ts_to_naive(ts: f64) -> EResult<DateTime> {
+    if !ts.is_finite() {
+        return Err(Error::invalid_data("invalid timestamp"));
+    }
+    let t = jiff::Timestamp::new(ts.trunc() as i64, (ts.fract() * 1_000_000_000.0) as i32)
+        .map_err(Error::invalid_data)?;
+    Ok(jiff::tz::TimeZone::UTC.to_datetime(t).to_sqlx())
 }
 
 #[allow(clippy::cast_precision_loss)]
-pub fn naive_to_ts(t: NaiveDateTime) -> f64 {
-    let u = t.and_utc();
-    u.timestamp() as f64 + f64::from(u.timestamp_subsec_nanos()) / 1_000_000_000.0
+pub fn naive_to_ts(t: DateTime) -> f64 {
+    let d = t
+        .to_jiff()
+        .duration_since(jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0));
+    d.as_secs_f64()
 }
 
 #[allow(clippy::too_many_lines)]
@@ -196,16 +200,19 @@ pub async fn state_history(
     let pool = POOL.get().unwrap();
     let table_name = "d_state_history_events";
     let mut q = String::new();
+    let oid_param;
     // try to parse OID
     if let Ok(oid) = oid_str.parse::<OID>() {
-        write!(q, "WHERE oid='{}'", oid)?;
+        q.push_str("WHERE oid=$1");
+        oid_param = oid.to_string();
     } else if !crate::eva_pg_enabled() {
         return Err(Error::unsupported(
             "OID masks are not supported without eva_pg extension",
         ));
     } else if let Ok(oid_mask) = oid_str.parse::<OIDMask>() {
         // try to use OID mask
-        write!(q, "WHERE oid_match(oid, '{}')", oid_mask)?;
+        q.push_str("WHERE oid_match(oid, $1)");
+        oid_param = oid_mask.to_string();
     } else {
         return Err(Error::invalid_data("invalid OID/mask"));
     }
@@ -240,10 +247,12 @@ pub async fn state_history(
             ON she.oid_id=d_state_history_oids.id {q}"
     );
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
-        let t: NaiveDateTime = row.try_get("t")?;
+        let t: DateTime = row.try_get("t")?;
         let status: Option<Value> = if need_status {
             let s: i16 = row.try_get("status")?;
             Some(Value::I16(s))
@@ -286,11 +295,13 @@ pub async fn state_log(
     let pool = POOL.get().unwrap();
     let table_name = "d_state_history_events";
     let mut q = "WHERE oid".to_owned();
-    if oid.is_wildcard() {
-        write!(q, " like '{}'", oid.to_wildcard_str("%")).map_err(Error::failed)?;
+    let oid_param = if oid.is_wildcard() {
+        q.push_str(" like $1");
+        oid.to_wildcard_str("%").to_string()
     } else {
-        write!(q, "='{}'", oid).map_err(Error::failed)?;
-    }
+        q.push_str("=$1");
+        oid.to_string()
+    };
     write!(q, " and t>=to_timestamp({})", t_start).map_err(Error::failed)?;
     if let Some(te) = t_end {
         write!(q, " and t<=to_timestamp({})", te).map_err(Error::failed)?;
@@ -311,12 +322,14 @@ pub async fn state_log(
         ON she.oid_id=d_state_history_oids.id {q}"
     );
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let oid_str: String = row.try_get("oid")?;
         let oid: OID = oid_str.parse()?;
-        let t: NaiveDateTime = row.try_get("t")?;
+        let t: DateTime = row.try_get("t")?;
         let status: i16 = row.try_get("status")?;
         let val: Option<serde_json::Value> = row.try_get("value")?;
         let value = eva_common::value::to_value(val.unwrap_or_default()).ok();
@@ -342,11 +355,10 @@ pub async fn cleanup_events(keep: f64) {
 async fn cleanup_event_records(keep: f64) -> EResult<()> {
     let pool = POOL.get().unwrap();
     let ut = eva_common::time::now_ns_float() - keep;
-    let q = format!(
-        "DELETE FROM d_state_history_events WHERE t < to_timestamp({})",
-        ut
-    );
-    sqlx::query(&q).execute(pool).await?;
+    sqlx::query("DELETE FROM d_state_history_events WHERE t < to_timestamp($1)")
+        .bind(ut)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 

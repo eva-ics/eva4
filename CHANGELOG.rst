@@ -42,7 +42,7 @@ before applying to production despite of the absence of warning marks.
 * 2026-01-28 build 2026012801: ⚠️  netmon & db-json svcs, UI and backend security and stability
   improvements
 
-See also: https://info.bma.ai/en/actual/eva4/update/4.2.0.html
+See also: https://info.bohemia-automation.com/en/actual/eva4/update/4.2.0.html
 
 4.1.0-stable
 ============
@@ -217,7 +217,7 @@ See also: https://info.bma.ai/en/actual/eva4/update/4.2.0.html
 * 2022-10-13 build 2022101301: API version in HMI login method response
 * 2022-10-10 eva-shell 0.0.88: "untrusted" arg for "node append"
 * 2022-10-10 build 2021101001: untrusted nodes, secure bulk replication topics
-* 2022-10-09 switch arch: https://info.bma.ai/en/actual/eva4/security.html#switching-to-native
+* 2022-10-09 switch arch: https://info.bohemia-automation.com/en/actual/eva4/security.html#switching-to-native
 * 2022-10-09 installer fixes: fixed initial svc startup on slow systems
 * 2022-10-09 build 2022100903: Ubuntu 20.04 LTS dedicated build
 * 2022-10-09 build 2022100903: FIPS-140 mode

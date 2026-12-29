@@ -1,8 +1,8 @@
 use crate::{db::naive_to_ts, history_table_name};
-use chrono::NaiveDateTime;
 use eva_common::{acl::OIDMask, prelude::*};
 use eva_sdk::types::{Fill, HistoricalState, StateHistoryData, StateProp};
 use futures::TryStreamExt;
+use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fmt::Write as _};
 
@@ -161,32 +161,29 @@ pub async fn state_history_combined(
         FillNull::default().into()
     };
     let table_name = history_table_name(&xopts)?;
-    let mut q = "SELECT id, oid FROM state_history_oids WHERE FALSE".to_owned();
+    let mut q = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+        "SELECT id, oid FROM state_history_oids WHERE FALSE",
+    );
     let mut oids = Vec::new();
     for s in oid_str {
         if let Ok(oid) = s.parse::<OID>() {
-            oids.push(oid);
+            oids.push(oid.to_string());
         } else if !crate::eva_pg_enabled() {
             return Err(Error::unsupported(
                 "OID masks are not supported without eva_pg extension",
             ));
         } else if let Ok(oid_mask) = s.parse::<OIDMask>() {
-            write!(q, " OR oid_match(oid, '{}')", oid_mask)?;
+            q.push(" OR oid_match(oid, ")
+                .push_bind(oid_mask.to_string())
+                .push(")");
         } else {
             return Err(Error::invalid_data("invalid OID/mask"));
         }
     }
     if !oids.is_empty() {
-        q = format!(
-            "{} OR oid IN ({})",
-            q,
-            oids.iter()
-                .map(|oid| format!("'{}'", oid))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
+        q.push(" OR oid = ANY(").push_bind(oids).push(")");
     }
-    let mut rows = sqlx::query(&q).fetch(pool);
+    let mut rows = q.build().fetch(pool);
     let mut cols = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let id: i32 = row.try_get(0)?;
@@ -210,7 +207,7 @@ pub async fn state_history_combined(
             subq,
             "{} AS \"{}\"",
             vfn.prepare(&format!("CASE WHEN oid_id={} THEN value END", col.0)),
-            col.1
+            col.0
         )?;
     }
     let q = format!(
@@ -241,11 +238,11 @@ ORDER BY bucket
         t_start,
         te
     );
-    let mut rows = sqlx::query(&q).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(q)).fetch(pool);
     let mut result = StateHistoryCombinedData::default();
     let mut is_first = true;
     while let Some(row) = rows.try_next().await? {
-        let t_n: NaiveDateTime = row.try_get(0)?;
+        let t_n: DateTime = row.try_get(0)?;
         let t = naive_to_ts(t_n);
         if let Some(e) = t_end
             && t > e
@@ -280,17 +277,20 @@ pub async fn state_history_filled(
     compact: bool,
 ) -> EResult<StateHistoryData> {
     let pool = crate::db::POOL.get().unwrap();
-    let mut where_oid_q = String::new();
+    let where_oid_q;
+    let oid_param;
     // try to parse OID
     if let Ok(oid) = oid_str.parse::<OID>() {
-        write!(where_oid_q, "WHERE oid='{}'", oid)?;
+        where_oid_q = "WHERE oid=$1";
+        oid_param = oid.to_string();
     } else if !crate::eva_pg_enabled() {
         return Err(Error::unsupported(
             "OID masks are not supported without eva_pg extension",
         ));
     } else if let Ok(oid_mask) = oid_str.parse::<OIDMask>() {
         // try to use OID mask
-        write!(where_oid_q, "WHERE oid_match(oid, '{}')", oid_mask)?;
+        where_oid_q = "WHERE oid_match(oid, $1)";
+        oid_param = oid_mask.to_string();
     } else {
         return Err(Error::invalid_data("invalid OID/mask"));
     }
@@ -353,11 +353,13 @@ pub async fn state_history_filled(
     }
     query += ") AS q1";
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut data = Vec::new();
     let mut is_first = true;
     while let Some(row) = rows.try_next().await? {
-        let t_n: NaiveDateTime = row.try_get("t")?;
+        let t_n: DateTime = row.try_get("t")?;
         let t = naive_to_ts(t_n);
         if let Some(e) = t_end
             && t > e

@@ -141,13 +141,13 @@ async fn new(args: CommandNew) -> EResult<()> {
     std::env::set_current_dir(&args.name)?;
     add_dependency(
         "eva-common",
-        "0.4",
+        "^0.5.0",
         &["events", "common-payloads", "payload", "acl"],
         None,
         false,
     )
     .await?;
-    add_dependency("eva-sdk", "0.4", &["controller"], None, false).await?;
+    add_dependency("eva-sdk", "^0.5.0", &["controller"], None, false).await?;
     add_dependency("tokio", "1", &["full"], None, false).await?;
     add_dependency("serde", "1", &["derive", "rc"], None, false).await?;
     add_dependency("log", "0.4", &[], None, false).await?;

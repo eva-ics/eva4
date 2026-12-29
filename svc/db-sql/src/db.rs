@@ -161,7 +161,7 @@ pub async fn submit_bulk(state: Vec<ItemState>) -> EResult<()> {
                 ) ON CONFLICT DO NOTHING",
             ts, oids, statuses, values
         );
-        sqlx::query(&q).execute(pool).await?;
+        sqlx::query(sqlx::AssertSqlSafe(q)).execute(pool).await?;
     } else {
         let mut tx = pool.begin().await?;
         for s in state {
@@ -184,7 +184,8 @@ pub async fn state_history(
     compact: bool,
 ) -> EResult<StateHistoryData> {
     let pool = POOL.get().unwrap();
-    let mut q = format!("WHERE oid='{}'", oid);
+    let mut q = "WHERE oid=$1".to_owned();
+    let oid_param = oid.to_string();
     write!(q, " and t>={}", ts_to_ns(t_start)).map_err(Error::failed)?;
     if let Some(te) = t_end {
         write!(q, " and t<={}", ts_to_ns(te)).map_err(Error::failed)?;
@@ -206,7 +207,9 @@ pub async fn state_history(
     };
     let query = format!("SELECT t,{pq} FROM state_history {q}");
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let t: i64 = row.try_get("t")?;
@@ -260,11 +263,13 @@ pub async fn state_log(
 ) -> EResult<Vec<ItemState>> {
     let pool = POOL.get().unwrap();
     let mut q = "WHERE oid".to_owned();
-    if oid.is_wildcard() {
-        write!(q, " like '{}'", oid.to_wildcard_str("%")).map_err(Error::failed)?;
+    let oid_param = if oid.is_wildcard() {
+        q.push_str(" like $1");
+        oid.to_wildcard_str("%").to_string()
     } else {
-        write!(q, "='{}'", oid).map_err(Error::failed)?;
-    }
+        q.push_str("=$1");
+        oid.to_string()
+    };
     write!(q, " and t>={}", ts_to_ns(t_start)).map_err(Error::failed)?;
     if let Some(te) = t_end {
         write!(q, " and t<={}", ts_to_ns(te)).map_err(Error::failed)?;
@@ -281,7 +286,9 @@ pub async fn state_log(
     }
     let query = format!("SELECT oid,t,status,value FROM state_history {q}");
     log::trace!("executing query {}", query);
-    let mut rows = sqlx::query(&query).fetch(pool);
+    let mut rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        .bind(oid_param)
+        .fetch(pool);
     let mut result = Vec::new();
     while let Some(row) = rows.try_next().await? {
         let oid_str: String = row.try_get("oid")?;
@@ -321,26 +328,28 @@ pub async fn cleanup(keep: u64, simple: bool) {
 
 async fn cleanup_records(keep: u64, simple: bool) -> EResult<()> {
     let pool = POOL.get().unwrap();
-    let ut = eva_common::time::now_ns() - keep * 1_000_000_000;
+    let ut =
+        i64::try_from(eva_common::time::now_ns() - keep * 1_000_000_000).map_err(Error::failed)?;
     if simple {
-        let q = format!("DELETE FROM STATE_HISTORY WHERE t < {}", ut);
-        sqlx::query(&q).execute(pool).await?;
+        sqlx::query("DELETE FROM state_history WHERE t < $1")
+            .bind(ut)
+            .execute(pool)
+            .await?;
     } else {
-        let q = format!(
-            "SELECT oid, max(t) AS maxt FROM state_history WHERE t<{} GROUP BY oid",
-            ut
-        );
-        let mut rows = sqlx::query(&q).fetch(pool);
+        let mut rows =
+            sqlx::query("SELECT oid, max(t) AS maxt FROM state_history WHERE t<$1 GROUP BY oid")
+                .bind(ut)
+                .fetch(pool);
         let mut tx = pool.begin().await?;
         while let Some(row) = rows.try_next().await? {
             let oid_str: String = row.try_get("oid")?;
             let oid: OID = oid_str.parse()?;
             let maxt: i64 = row.try_get("maxt")?;
-            let q = format!(
-                "DELETE FROM state_history WHERE oid='{}' AND t<{}",
-                oid, maxt
-            );
-            sqlx::query(&q).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM state_history WHERE oid=$1 AND t<$2")
+                .bind(oid.as_str())
+                .bind(maxt)
+                .execute(&mut *tx)
+                .await?;
         }
         tx.commit().await?;
     }

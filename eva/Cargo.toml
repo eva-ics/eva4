@@ -32,7 +32,7 @@ colored = "2.1.0"
 serde = { features = ["derive", "rc"] , workspace = true }
 glob = "0.3.1"
 hostname = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 eva-common = { features = ["acl", "actions", "events", "time", "bus-rpc", "services", "registry", "workers",
   "dataconv", "db", "cache", "hyper-tools", "extended-value", "common-payloads", "payload",
   "logic", "logger", "axum", "serde-keyvalue", "console-logger", "data-objects"], workspace = true }
@@ -51,11 +51,11 @@ nix = { version = "0.31.3", default-features = false, features = ["user", "fs", 
 uuid = { features = ["serde", "v4"] , workspace = true }
 triggered = "0.1.2"
 sqlx = { default-features = false, features = [
-  "runtime-tokio-native-tls", "any", "sqlite", "postgres", "derive" ] , workspace = true }
+  "runtime-tokio", "tls-native-tls", "any", "sqlite", "postgres", "derive" ] , workspace = true }
 futures = { workspace = true }
 ipnetwork = { workspace = true }
 async-io = "2.3.1"
-eva-robots = "0.4.0"
+eva-robots = "^0.5.0"
 parking_lot = { features = ["serde"] , workspace = true }
 sysinfo = { workspace = true }
 num_cpus = { workspace = true }
