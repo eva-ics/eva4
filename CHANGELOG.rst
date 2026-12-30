@@ -20,10 +20,9 @@ before applying to production despite of the absence of warning marks.
 4.3.0-stable
 ============
 
-* ⚠️ New update repository and Tera 2 templates. See UPDATE.rst before upgrading.
-* Local diagnostics with ``eva doctor``, deployment validation and service readiness checks
-* Download and verify updates without installing them with ``eva update --dry-run``
-* Dependency updates, including OPC UA and MCP
+* 2026-12-30 build 2026123002: ⚠️ New update repository, Tera 2,
+  node diagnostics, deployment validation, update dry-run,
+  vendored apps and security updates
 
 4.2.0-stable
 ============
