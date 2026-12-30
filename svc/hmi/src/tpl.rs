@@ -23,15 +23,16 @@ pub fn request_context(headers: &HeaderMap, ip: IpAddr) -> EResult<Context> {
         hmap.insert(k.as_str(), v.to_str().map_err(Error::failed)?);
     }
     let request_info = RequestInfo { ip, headers: hmap };
-    context
-        .try_insert("request", &request_info)
-        .map_err(Error::failed)?;
+    let request = tera::Value::try_from_serializable(&request_info).map_err(Error::failed)?;
+    context.insert_value("request", request);
     Ok(context)
 }
 
 fn reload_tera_dir(path: &str) -> EResult<Tera> {
     info!("reindexing tera dir {}", path);
-    let tera = Tera::new(&format!("{path}/**/*.j2")).map_err(Error::failed)?;
+    let mut tera = Tera::new();
+    tera.load_from_glob(&format!("{path}/**/*.j2"))
+        .map_err(Error::failed)?;
     for t in tera.get_template_names() {
         trace!("tera template: {}", t);
     }

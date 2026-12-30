@@ -21,7 +21,7 @@ eva-common = { features = ["common-payloads", "console-logger", "services"] , wo
 eva-client = "^0.6.1"
 clap = { workspace = true, features = ["derive"] }
 tokio = { features = ["full"] , workspace = true }
-tera = "1.19.1"
+tera.workspace = true
 log = { workspace = true }
 env_logger = "0.11.1"
 colored = "2.1.0"

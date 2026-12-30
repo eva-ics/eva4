@@ -180,7 +180,7 @@ pub async fn deploy_undeploy(opts: Options, deploy: bool) -> EResult<()> {
             })?;
             let val: Value = value.parse().unwrap();
             debug!("{} = {}", name, val);
-            tpl_context.insert(name, &val);
+            tpl_context.insert(name.to_owned(), &val);
         }
     }
     info!("parsing environment variables");
@@ -188,7 +188,7 @@ pub async fn deploy_undeploy(opts: Options, deploy: bool) -> EResult<()> {
         if let Some(name) = var_name.strip_prefix("ECD_") {
             let val: Value = value.parse().unwrap();
             debug!("{} = {}", name, val);
-            tpl_context.insert(name, &val);
+            tpl_context.insert(name.to_owned(), &val);
         }
     }
     let expanded_path = expanduser::expanduser(&opts.deployment_file)?;

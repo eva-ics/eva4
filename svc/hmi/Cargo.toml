@@ -34,7 +34,7 @@ url = "2.5.0"
 cookie = "0.18.0"
 multer = "3.0.0"
 hex = { workspace = true }
-tera = "1.19.1"
+tera = { workspace = true, features = ["glob_fs"] }
 hyper-tungstenite = "0.30"
 gettext = { package = "eva-gettext", path = "../../vendor/eva-gettext" }
 hyper-static = { workspace = true }

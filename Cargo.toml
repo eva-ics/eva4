@@ -98,6 +98,7 @@ rtsc = "^0.4.4"
 async-trait = "^0.1.77"
 log = "^0.4.20"
 libc = "0.2.159"
+tera = { version = "2.4", features = ["unicode"] }
 tokio = "1.49"
 colored = "^2.1.0"
 bmart = "^0.2.12"
