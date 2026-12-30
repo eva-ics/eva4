@@ -46,7 +46,7 @@ export class Action {
    * @param {event} BusAction - construct an instance from the bus call payload
    */
   constructor(event: BusAction) {
-    this.uuid = uuidStringify(event.uuid);
+    this.uuid = uuidStringify(Uint8Array.from(event.uuid));
     this.oid = new OID(event.i);
     this.timeout = event.timeout;
     this.priority = event.priority;

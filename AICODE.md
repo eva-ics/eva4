@@ -3,9 +3,10 @@
 ## Purpose
 
 This policy defines the requirements for using AI-assisted code generation
-tools in the development of security-sensitive software. AI-generated code is
-treated as untrusted third-party input and must undergo verification
-appropriate to the sensitivity of the modified component.
+tools in the development of security-sensitive software. All AI-generated code must undergo verification
+appropriate to the sensitivity of the modified component. The rules below
+distinguish Velor Technologies' autonomous digital employees from third-party
+and local agents.
 
 Compliance is based on verification process completion, not developer
 seniority, academic degree, or experience level.
@@ -81,7 +82,20 @@ Requirements:
 * Fuzzing or adversarial test coverage
 * AI-generated code may not be merged directly
 
-## AI Usage Rules
+## AI Usage Rules for Autonomous Digital Employees of Velor Technologies
+
+These rules apply only to Velor Technologies' autonomous digital employees.
+Local agents, including those used by Velor staff, follow the third-party
+rules below.
+
+* Contributions do not require a special AI declaration in commit messages.
+* A human engineer must review and approve the diff for security-related
+  features and patches, except for urgent or minor security patches such as
+  dependency version updates, which may be handled autonomously.
+* The third-party rules below do not apply. Component-level verification and
+  approval requirements still apply.
+
+## AI Usage Rules for Third-Party and Local Agents
 
 * AI-assisted contributions must be declared in the commit message.
 * Developers must fully understand and be able to explain submitted code.

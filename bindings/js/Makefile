@@ -4,13 +4,8 @@ all:
 bump:
 	npm version --no-git-tag-version patch
 
-pub: all upload doc
+pub: all upload
 
 upload:
 	cp ./README.md ./dist/
 	cd dist && npm publish --access public
-
-doc:
-	rm -rf docs
-	typedoc
-	cd docs && gsutil -m cp -a public-read -r . gs://pub.bma.ai/dev/docs/eva4-js-sdk/

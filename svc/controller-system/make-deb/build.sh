@@ -2,7 +2,7 @@
 
 AGENT=..
 
-VERSION=$(grep ^version ${AGENT}/Cargo.toml|awk '{ print $3 }'|tr -d '"')
+VERSION=$(awk -F'"' '/^version =/{print $2;exit}' ../../../Cargo.toml)
 BUILD=$(cat ${AGENT}/build.number)
 DESCRIPTION=$(grep "^const DESCRIPTION" ${AGENT}/src/agent/linux.rs | awk -F\" '{ print $2 }')
 

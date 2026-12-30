@@ -22,9 +22,9 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then echo "aarch64" > /tmp/eva_arch; \
     else echo "unsupported architecture $TARGETARCH" >&2; exit 1; fi
 
 RUN mkdir -p /opt/eva4 && \
-  curl https://pub.bma.ai/eva4/${VERSION}/nightly/eva-${VERSION}-${BUILD}-$(cat /tmp/eva_arch).tgz \
+  curl https://pub.velor.is/eva4/${VERSION}/nightly/eva-${VERSION}-${BUILD}-$(cat /tmp/eva_arch).tgz \
     | tar xzf - -C /opt/eva4  --strip-components 1 && \
-  curl https://pub.bma.ai/eva4/${VERSION}/nightly/update-${BUILD}.sh -o /opt/eva4/update.sh
+  curl https://pub.velor.is/eva4/${VERSION}/nightly/update-${BUILD}.sh -o /opt/eva4/update.sh
 
 RUN /opt/eva4/prepare && \
     /opt/eva4/sbin/eva-registry-cli set-field eva/config/python-venv pip_extra_options -- --no-cache-dir && \

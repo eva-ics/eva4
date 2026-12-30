@@ -113,7 +113,9 @@ pub async fn init(
             }
             Err(e) => {
                 warn!("Can not initialize events hypertable: {}", e);
-                warn!("Read more at: https://info.bohemia-automation.com/en/actual/eva4/svc/eva-db-timescale.html");
+                warn!(
+                    "Read more at: https://info.bohemia-automation.com/en/actual/eva4/svc/eva-db-timescale.html"
+                );
                 StorageMode::Plain
             }
         }
