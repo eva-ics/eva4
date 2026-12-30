@@ -20,7 +20,7 @@ before applying to production despite of the absence of warning marks.
 4.3.0-stable
 ============
 
-* 2026-12-30 build 2026123002: ⚠️ New update repository, Tera 2,
+* TBA: ⚠️ New update repository, Tera 2,
   node diagnostics, deployment validation, update dry-run,
   vendored apps and security updates
 
