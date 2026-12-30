@@ -19,7 +19,8 @@ Tera 2 before upgrading production nodes.
 For EVA ICS versions earlier than 4.3, specify the new repository explicitly::
 
     EVA_REPOSITORY_URL=https://pub.velor.is
-    # With eva-shell 0.2.50 or later:
+    # If eva-shell is older than 0.2.50, upgrade it first:
+    eva venv update eva-shell
     eva update --repository-url "$EVA_REPOSITORY_URL/eva4"
 
     # Or directly, including with older versions of eva-shell:
