@@ -235,13 +235,14 @@ class CLI:
         exec_cmd('eva-cloud-manager', args)
 
     def update(self, download_timeout, repository_url, yes, info_only, test,
-               target_version):
+               target_version, dry_run=False):
         args = ''
         if current_command.debug:
             args += ' --verbose '
         args += f'node update --timeout {current_command.timeout}'
         if repository_url:
-            args = + f' --repository-url "{repository_url}"'
+            from shlex import quote
+            args += f' --repository-url {quote(repository_url)}'
         if download_timeout:
             args += f' --download-timeout {download_timeout}'
         if yes:
@@ -250,12 +251,16 @@ class CLI:
             args += ' --info-only'
         if test:
             args += ' --test'
-        old_ver = get_node_svc_info()
+        if dry_run:
+            args += ' --dry-run'
+        old_ver = None if dry_run else get_node_svc_info()
         if target_version:
             env = {'EVA_UPDATE_FORCE_VERSION': target_version}
         else:
             env = None
         exec_cmd('eva-cloud-manager', args, env=env)
+        if dry_run:
+            return
         if info_only:
             print()
             info = get_node_svc_info()

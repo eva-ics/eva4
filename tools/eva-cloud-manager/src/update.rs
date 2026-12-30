@@ -28,6 +28,12 @@ pub struct Options {
     info_only: bool,
     #[clap(long = "test", help = "update to a build marked as test one")]
     test: bool,
+    #[clap(
+        long,
+        conflicts_with = "info_only",
+        help = "Download and verify without installing"
+    )]
+    dry_run: bool,
 }
 
 #[allow(clippy::too_many_lines)]
@@ -81,13 +87,18 @@ pub async fn update(opts: Options) -> EResult<()> {
             return Ok(());
         }
     }
-    let mut lock_path = EVA_DIR.clone();
-    lock_path.push("var/update.lock");
-    if lock_path.exists() {
-        return Err(Error::busy("update is already active"));
-    }
-    crate::FILE_CLEANER.append(&lock_path);
-    fs::write(&lock_path, &[]).await?;
+    let scratch = if opts.dry_run {
+        Some(tempfile::tempdir()?)
+    } else {
+        let mut lock_path = EVA_DIR.clone();
+        lock_path.push("var/update.lock");
+        if lock_path.exists() {
+            return Err(Error::busy("update is already active"));
+        }
+        crate::FILE_CLEANER.append(&lock_path);
+        fs::write(&lock_path, &[]).await?;
+        None
+    };
     info!("downloading the update manifest");
     let res = http_client
         .fetch(&format!(
@@ -108,7 +119,7 @@ pub async fn update(opts: Options) -> EResult<()> {
     http_client.set_manifest(manifest);
     info!("current build: {}", current_version);
     info!("new build: {}", new_version);
-    if !opts.yes {
+    if !opts.yes && !opts.dry_run {
         if current_version.version != new_version.version {
             let res = http_client
                 .fetch(&format!(
@@ -129,13 +140,22 @@ pub async fn update(opts: Options) -> EResult<()> {
         new_version.build,
         crate::arch_sfx()
     );
-    env::set_current_dir(&*EVA_DIR)?;
+    if scratch.is_none() {
+        env::set_current_dir(&*EVA_DIR)?;
+    }
     let download_timeout = opts
         .download_timeout
         .map_or_else(|| timeout * 30, Duration::from_secs_f64);
     for file in &[&update_script, &distro] {
-        let f = Path::new(file);
-        crate::FILE_CLEANER.append(f);
+        let dest;
+        let f = if let Some(dir) = &scratch {
+            dest = dir.path().join(file);
+            dest.as_path()
+        } else {
+            let path = Path::new(file);
+            crate::FILE_CLEANER.append(path);
+            path
+        };
         info!("downloading {}", file);
         ttycarousel::tokio1::spawn0("Downloading").await;
         let res = http_client
@@ -151,6 +171,11 @@ pub async fn update(opts: Options) -> EResult<()> {
             .await;
         ttycarousel::tokio1::stop_clear().await;
         res?;
+    }
+    if let Some(dir) = scratch {
+        dir.close()?;
+        println!("Dry run: verified {new_version}; no update applied");
+        return Ok(());
     }
     warn!("STARTING UPDATE, DO NOT INTERRUPT");
     let mut p = Command::new("bash")
