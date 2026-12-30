@@ -17,6 +17,14 @@ applying to production.
 Note that for mission-critical systems it is recommended to test every update
 before applying to production despite of the absence of warning marks.
 
+4.3.0-stable
+============
+
+* ⚠️ New update repository and Tera 2 templates. See UPDATE.rst before upgrading.
+* Local diagnostics with ``eva doctor``, deployment validation and service readiness checks
+* Download and verify updates without installing them with ``eva update --dry-run``
+* Dependency updates, including OPC UA and MCP
+
 4.2.0-stable
 ============
 
